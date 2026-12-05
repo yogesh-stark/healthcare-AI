@@ -2,25 +2,21 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --charcoal-950: #0e1013;
-  --charcoal-900: #14171c;
-  --charcoal-850: #1b1f26;
-  --charcoal-800: #262b34;
+  --plum-950: #090512;
+  --plum-900: #12091e;
+  --plum-850: #1b102b;
+  --plum-800: #2e1d47;
 
-  --sand-50: #faf6ee;
-  --sand-100: #f3ebdc;
-  --sand-200: #e8dcc4;
-  --sand-300: #d9c7a3;
-  --sand-400: #c4ab7e;
+  --mist-lavender: #ece6f6;
+  --butter-apricot: #faf0d7;
+  --mint-pistachio: #dff7ee;
+  --orchid-blush: #f6e4f6;
 
-  --blue-400: #3d8bff;
-  --blue-500: #1f6fff;
-  --blue-600: #0a52e0;
-  --blue-glow: rgba(31, 111, 255, 0.5);
-
-  --status-green: #2fd38c;
-  --status-amber: #f5b544;
-  --status-red: #ff4d5e;
+  --acid-lime: #c8ff2e;
+  --hot-magenta: #ff3d7f;
+  --electric-cyan: #00e5ff;
+  --tangerine: #ff9422;
+  --cobalt-violet: #6246ff;
 
   --font-display: "Sora", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -38,15 +34,15 @@
 
   body {
     margin: 0;
-    background-color: var(--sand-100);
-    color: var(--charcoal-950);
+    background-color: var(--mist-lavender);
+    color: var(--plum-900);
     line-height: 1.6;
     overflow-x: hidden;
   }
 
   html.dark body {
-    background-color: var(--charcoal-950);
-    color: var(--sand-50);
+    background-color: var(--plum-950);
+    color: #f6f0ff;
   }
 
   h1, h2, h3, .font-display {
@@ -98,13 +94,20 @@ html.lang-kn h1, html.lang-kn h2, html.lang-kn h3 {
   font-family: "Noto Sans Kannada", "Sora", system-ui, sans-serif;
 }
 
-/* Subtle dot grid and animated ambient orbs */
+/* Weird mixed-hue atmospheric technical grid */
 .sentinel-dot-grid {
-  background-image: radial-gradient(rgba(14, 16, 19, 0.08) 1px, transparent 1px);
-  background-size: 24px 24px;
+  background-image:
+    radial-gradient(rgba(98, 70, 255, 0.14) 1.2px, transparent 1.2px),
+    linear-gradient(to right, rgba(255, 61, 127, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 229, 255, 0.04) 1px, transparent 1px);
+  background-size: 24px 24px, 72px 72px, 72px 72px;
 }
 html.dark .sentinel-dot-grid {
-  background-image: radial-gradient(rgba(250, 246, 238, 0.07) 1px, transparent 1px);
+  background-image:
+    radial-gradient(rgba(200, 255, 46, 0.11) 1.2px, transparent 1.2px),
+    linear-gradient(to right, rgba(0, 229, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 61, 127, 0.05) 1px, transparent 1px);
+  background-size: 24px 24px, 72px 72px, 72px 72px;
 }
 
 @keyframes floatOrbSlow {
@@ -137,10 +140,10 @@ html.dark .sentinel-dot-grid {
 
 @keyframes criticalEdgeGlow {
   0%, 100% {
-    box-shadow: inset 0 0 0 2px rgba(255, 77, 94, 0.75), 0 0 36px rgba(255, 77, 94, 0.25);
+    box-shadow: inset 0 0 0 2px rgba(255, 61, 127, 0.78), 0 0 36px rgba(255, 61, 127, 0.28);
   }
   50% {
-    box-shadow: inset 0 0 0 3px rgba(255, 77, 94, 0.95), 0 0 56px rgba(255, 77, 94, 0.42);
+    box-shadow: inset 0 0 0 3px rgba(255, 61, 127, 0.98), 0 0 56px rgba(255, 148, 34, 0.42);
   }
 }
 
@@ -160,9 +163,9 @@ html.dark .sentinel-dot-grid {
   animation: shakeAlert 0.9s ease-in-out infinite;
 }
 
-/* Brand gradient exclusively for hero headline & SENTINEL wordmark */
+/* Weird mixed brand gradient: Acid Chartreuse -> Electric Cyan -> Hot Magenta -> Marigold */
 .sentinel-brand-gradient {
-  background: linear-gradient(110deg, #3d8bff 0%, #98c3ff 52%, #f3ebdc 100%);
+  background: linear-gradient(108deg, #c8ff2e 0%, #00e5ff 38%, #ff3d7f 74%, #ff9422 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -177,14 +180,14 @@ html.dark .sentinel-dot-grid {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(196, 171, 126, 0.45);
+  background: rgba(98, 70, 255, 0.4);
   border-radius: 9999px;
 }
 html.dark ::-webkit-scrollbar-thumb {
-  background: rgba(61, 139, 255, 0.3);
+  background: rgba(200, 255, 46, 0.35);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(31, 111, 255, 0.6);
+  background: rgba(255, 61, 127, 0.65);
 }
 
 @media (prefers-reduced-motion: reduce) {

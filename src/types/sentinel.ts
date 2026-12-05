@@ -198,6 +198,22 @@ export interface AuditLogEntry {
   details: string;
 }
 
+export interface TrendDayBucket {
+  date: string;
+  isoDate: string;
+  dbDelay: number;
+  highCpu: number;
+  memoryLeak: number;
+  networkFailure: number;
+  unknownAnomaly: number;
+  total: number;
+}
+
+export interface ConversationTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 export interface SystemSnapshot {
   services: SimulatedService[];
   activeIncident: IncidentRecord | null;
@@ -210,6 +226,7 @@ export interface SystemSnapshot {
   recentLogs: LogEntry[];
   auditLogs: AuditLogEntry[];
   incidentHistoryCount: number;
+  recentTrends: TrendDayBucket[];
   timestamp: string;
 }
 

@@ -27,12 +27,12 @@ export function checkLanguageVoiceAvailability(language: LanguageCode): VoiceAva
   const langOption = SUPPORTED_LANGUAGES.find((l) => l.code === language) ?? SUPPORTED_LANGUAGES[0];
   const voices = getInstalledVoices();
   if (voices.length === 0) {
-    // Voices list can populate asynchronously on Chrome/Edge; avoid false alarm if none loaded yet unless checked again
+    // Voices populate asynchronously on Chromium/Edge; avoid showing a false warning before voices load.
     return {
       supported: true,
-      voiceFound: false,
+      voiceFound: true,
       voiceName: null,
-      message: `${langOption.label} voice not installed on this device, showing text only.`,
+      message: null,
     };
   }
 

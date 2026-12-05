@@ -3,6 +3,7 @@ import {
   Activity,
   AlertOctagon,
   BookOpen,
+  Box,
   ChevronLeft,
   ChevronRight,
   History,
@@ -22,7 +23,7 @@ import {
 } from '../types/sentinel';
 import type { VoiceAvailability } from '../utils/speech';
 
-export type PageId = 'dashboard' | 'incident' | 'history' | 'architecture' | 'about';
+export type PageId = 'dashboard' | '3d-twin' | 'incident' | 'history' | 'architecture' | 'about';
 
 interface LayoutShellProps {
   currentPage: PageId;
@@ -50,12 +51,13 @@ interface LayoutShellProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS: Array<{ id: PageId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: 'dashboard', label: 'Dashboard', icon: Activity },
-  { id: 'incident', label: 'Incident', icon: AlertOctagon },
-  { id: 'history', label: 'History', icon: History },
-  { id: 'architecture', label: 'Architecture', icon: Network },
-  { id: 'about', label: 'About & Setup', icon: BookOpen },
+const NAV_ITEMS: Array<{ id: PageId; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { id: 'dashboard', label: 'Dashboard', shortLabel: 'Dash', icon: Activity },
+  { id: '3d-twin', label: '3D Infra Twin', shortLabel: '3D Twin', icon: Box },
+  { id: 'incident', label: 'Incident', shortLabel: 'Incident', icon: AlertOctagon },
+  { id: 'history', label: 'History', shortLabel: 'History', icon: History },
+  { id: 'architecture', label: 'Architecture', shortLabel: 'Arch', icon: Network },
+  { id: 'about', label: 'About & Setup', shortLabel: 'About', icon: BookOpen },
 ];
 
 export const LayoutShell: React.FC<LayoutShellProps> = ({
@@ -99,6 +101,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
       activeIncident.urgency === 'Critical' &&
       activeIncident.status === 'active'
   );
+  const is3dPage = currentPage === '3d-twin';
 
   return (
     <div
@@ -106,47 +109,56 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
         isCriticalUnacked ? 'critical-frame-glow' : ''
       }`}
     >
-      {/* Subtle Ambient Background Layer */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">
-        <div className="sentinel-dot-grid absolute inset-0 opacity-70" />
-        <div
-          className="ambient-orb absolute -top-28 right-[12%] w-[420px] h-[420px] rounded-full blur-3xl opacity-20 dark:opacity-15"
-          style={{ background: 'radial-gradient(circle, #3D8BFF 0%, transparent 70%)' }}
-        />
-        <div
-          className="ambient-orb absolute bottom-[-120px] left-[22%] w-[380px] h-[380px] rounded-full blur-3xl opacity-25 dark:opacity-10"
-          style={{
-            background: 'radial-gradient(circle, #D9C7A3 0%, transparent 70%)',
-            animationDelay: '-6s',
-          }}
-        />
-      </div>
+      {/* Mixed Chromatic Ambient Background Layer (skip extra blur over WebGL 3D page) */}
+      {!is3dPage && (
+        <div className="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden="true">
+          <div className="sentinel-dot-grid absolute inset-0 opacity-85" />
+          <div
+            className="ambient-orb absolute -top-24 right-[10%] w-[430px] h-[430px] rounded-full blur-3xl opacity-25 dark:opacity-20"
+            style={{ background: 'radial-gradient(circle, #FF3D7F 0%, transparent 70%)' }}
+          />
+          <div
+            className="ambient-orb absolute top-[35%] left-[18%] w-[360px] h-[360px] rounded-full blur-3xl opacity-20 dark:opacity-15"
+            style={{
+              background: 'radial-gradient(circle, #00E5FF 0%, transparent 70%)',
+              animationDelay: '-4s',
+            }}
+          />
+          <div
+            className="ambient-orb absolute bottom-[-110px] right-[24%] w-[400px] h-[400px] rounded-full blur-3xl opacity-25 dark:opacity-15"
+            style={{
+              background: 'radial-gradient(circle, #C8FF2E 0%, transparent 70%)',
+              animationDelay: '-8s',
+            }}
+          />
+        </div>
+      )}
 
-      {/* Desktop Charcoal Sidebar */}
+      {/* Desktop Obsidian-Plum Sidebar */}
       <aside
-        className={`hidden md:flex flex-col shrink-0 z-20 bg-[#0E1013] text-[#FAF6EE] border-r border-[#262B34] transition-[width] duration-200 ${
-          collapsed ? 'w-[80px]' : 'w-[264px]'
+        className={`hidden md:flex flex-col shrink-0 z-20 bg-[#12091E] text-[#F6F0FF] border-r-2 border-[#332052] transition-[width] duration-200 ${
+          collapsed ? 'w-[82px]' : 'w-[266px]'
         }`}
       >
         {/* Brand Header */}
-        <div className="h-16 px-4 flex items-center justify-between border-b border-[#262B34]">
+        <div className="h-16 px-4 flex items-center justify-between border-b border-[#332052] bg-gradient-to-r from-[#12091E] to-[#1D1030]">
           <button
             type="button"
             onClick={() => onNavigate('dashboard')}
-            className="flex items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F6FFF] rounded-lg p-1"
+            className="flex items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8FF2E] rounded-lg p-1"
             aria-label="Project Sentinel Home"
           >
-            <div className="w-9 h-9 rounded-xl bg-[#14171C] border border-[#262B34] flex items-center justify-center shadow-[0_0_16px_rgba(31,111,255,0.35)] shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#1B102B] border border-[#C8FF2E]/60 flex items-center justify-center shadow-[0_0_16px_rgba(200,255,46,0.3)] shrink-0">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path
                   d="M12 2.5L4.5 5.6V11.4C4.5 16.3 7.7 20.6 12 21.9C16.3 20.6 19.5 16.3 19.5 11.4V5.6L12 2.5Z"
-                  stroke="#3D8BFF"
-                  strokeWidth="1.8"
+                  stroke="#C8FF2E"
+                  strokeWidth="1.9"
                 />
                 <path
                   d="M7.5 12H9.8L11.2 9L13.1 14.8L14.5 12H16.5"
-                  stroke="#FAF6EE"
-                  strokeWidth="1.7"
+                  stroke="#00E5FF"
+                  strokeWidth="1.8"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -157,7 +169,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
                 <div className="font-display font-extrabold text-[17px] tracking-tight sentinel-brand-gradient whitespace-nowrap">
                   SENTINEL
                 </div>
-                <div className="text-[11px] text-[#D9C7A3]/80 whitespace-nowrap truncate">
+                <div className="text-[11px] text-[#00E5FF] font-semibold whitespace-nowrap truncate">
                   Hospital IT Console
                 </div>
               </div>
@@ -166,7 +178,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
           <button
             type="button"
             onClick={() => setCollapsed((c) => !c)}
-            className="p-1.5 rounded-lg text-[#D9C7A3] hover:text-[#FAF6EE] hover:bg-[#1B1F26] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F6FFF]"
+            className="p-1.5 rounded-lg text-[#C8FF2E] hover:text-white hover:bg-[#2E1D47] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8FF2E]"
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
             {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -184,29 +196,35 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
-                className={`w-full relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F6FFF] ${
+                className={`w-full relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8FF2E] ${
                   active
-                    ? 'bg-[#1B1F26] text-[#FAF6EE] shadow-[0_0_20px_rgba(31,111,255,0.22)]'
-                    : 'text-[#D9C7A3]/85 hover:bg-[#14171C] hover:text-[#FAF6EE]'
+                    ? 'bg-gradient-to-r from-[#2D1A4A] to-[#1D1233] text-[#C8FF2E] border border-[#C8FF2E]/45 shadow-[0_0_20px_rgba(200,255,46,0.16)]'
+                    : 'text-[#D6C8F0] hover:bg-[#1D1030] hover:text-[#00E5FF] border border-transparent'
                 }`}
               >
                 {active && (
                   <span
-                    className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#3D8BFF] shadow-[0_0_12px_rgba(31,111,255,0.8)]"
+                    className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#C8FF2E] shadow-[0_0_12px_rgba(200,255,46,0.9)]"
                     aria-hidden="true"
                   />
                 )}
                 <Icon
                   className={`w-4 h-4 shrink-0 ${
-                    active ? 'text-[#3D8BFF]' : showIncidentAlert ? 'text-[#FF4D5E]' : 'text-[#C4AB7E]'
+                    active
+                      ? 'text-[#C8FF2E]'
+                      : showIncidentAlert
+                        ? 'text-[#FF3D7F]'
+                        : item.id === '3d-twin'
+                          ? 'text-[#00E5FF]'
+                          : 'text-[#FF9422]'
                   }`}
                 />
                 {!collapsed && (
                   <span className="flex-1 text-left whitespace-nowrap truncate">{item.label}</span>
                 )}
                 {!collapsed && showIncidentAlert && (
-                  <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-[#FF4D5E]/20 text-[#FF4D5E]">
-                    Active
+                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-[#FF3D7F] text-white">
+                    Live
                   </span>
                 )}
               </button>
@@ -216,11 +234,11 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
 
         {/* Simulation & Safety Controls */}
         {!collapsed && (
-          <div className="p-3 m-3 rounded-xl bg-[#14171C] border border-[#262B34] space-y-3">
+          <div className="p-3 m-3 rounded-xl bg-[#1B102B] border border-[#FF9422]/40 space-y-3">
             <label className="flex items-start justify-between gap-2 cursor-pointer">
               <div>
-                <div className="text-[13px] font-semibold text-[#FAF6EE]">Demo mode</div>
-                <div className="text-[12px] leading-snug text-[#D9C7A3]/80">
+                <div className="text-[13px] font-bold text-[#C8FF2E]">Demo mode</div>
+                <div className="text-[12px] leading-snug text-[#D6C8F0]/85">
                   Simulation: no real systems are touched
                 </div>
               </div>
@@ -228,20 +246,20 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
                 type="checkbox"
                 checked={demoMode}
                 onChange={(e) => onToggleDemoMode(e.target.checked)}
-                className="mt-1 h-4 w-4 accent-[#1F6FFF] rounded cursor-pointer"
+                className="mt-1 h-4 w-4 accent-[#C8FF2E] rounded cursor-pointer"
                 aria-label="Toggle Demo Mode"
               />
             </label>
 
-            <div className="h-px bg-[#262B34]" />
+            <div className="h-px bg-[#332052]" />
 
             <label className="flex items-center justify-between gap-2 cursor-pointer">
-              <span className="text-[12px] text-[#D9C7A3]/90">Test AI Fallback Mode</span>
+              <span className="text-[12px] text-[#FAF0D7]">Test AI Fallback Mode</span>
               <input
                 type="checkbox"
                 checked={simulateAiFailure}
                 onChange={(e) => onToggleAiFallback(e.target.checked)}
-                className="h-4 w-4 accent-[#F5B544] rounded cursor-pointer"
+                className="h-4 w-4 accent-[#FF9422] rounded cursor-pointer"
                 aria-label="Simulate AI failure fallback"
               />
             </label>
@@ -249,14 +267,14 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
         )}
 
         {/* Mandatory Visible Disclaimer */}
-        <div className="px-4 py-3 border-t border-[#262B34] bg-[#0E1013]">
+        <div className="px-4 py-3 border-t border-[#332052] bg-[#0D0617]">
           {collapsed ? (
             <div className="flex justify-center" title="Fake data only. IT operations demo, not for patient care.">
-              <Info className="w-4 h-4 text-[#F5B544]" />
+              <Info className="w-4 h-4 text-[#FF9422]" />
             </div>
           ) : (
-            <div className="flex items-start gap-2 text-[12px] leading-snug text-[#D9C7A3]">
-              <ShieldCheck className="w-4 h-4 text-[#2FD38C] shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2 text-[12px] leading-snug text-[#FAF0D7]">
+              <ShieldCheck className="w-4 h-4 text-[#00E5FF] shrink-0 mt-0.5" />
               <span>Fake data only. IT operations demo, not for patient care.</span>
             </div>
           )}
@@ -265,8 +283,8 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0 z-10">
-        {/* Charcoal Top Bar */}
-        <header className="sticky top-0 z-30 h-16 px-4 lg:px-6 bg-[#14171C] text-[#FAF6EE] border-b border-[#262B34] flex items-center justify-between gap-3">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-30 h-16 px-4 lg:px-6 bg-[#160C24] text-[#F6F0FF] border-b-2 border-[#332052] flex items-center justify-between gap-3">
           {/* Left: Global Telemetry Status + Mobile Title */}
           <div className="flex items-center gap-3 min-w-0">
             <span className="md:hidden font-display font-extrabold text-base sentinel-brand-gradient whitespace-nowrap">
@@ -275,15 +293,15 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
             <button
               type="button"
               onClick={() => onNavigate(hasActiveIncident ? 'incident' : 'dashboard')}
-              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[13px] font-medium border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F6FFF] ${
+              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[13px] font-bold border transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8FF2E] ${
                 hasActiveIncident
-                  ? 'bg-[#FF4D5E]/15 border-[#FF4D5E]/40 text-[#FF4D5E]'
-                  : 'bg-[#2FD38C]/15 border-[#2FD38C]/35 text-[#2FD38C]'
+                  ? 'bg-[#FF3D7F]/20 border-[#FF3D7F] text-[#FF85AE]'
+                  : 'bg-[#C8FF2E]/15 border-[#C8FF2E]/60 text-[#C8FF2E]'
               }`}
             >
               <span
                 className={`w-2 h-2 rounded-full ${
-                  hasActiveIncident ? 'bg-[#FF4D5E] animate-ping' : 'bg-[#2FD38C]'
+                  hasActiveIncident ? 'bg-[#FF3D7F]' : 'bg-[#00E5FF]'
                 }`}
                 aria-hidden="true"
               />
@@ -295,12 +313,12 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {/* Language Selector */}
             <div className="relative flex items-center">
-              <Languages className="w-4 h-4 text-[#3D8BFF] absolute left-2.5 pointer-events-none" aria-hidden="true" />
+              <Languages className="w-4 h-4 text-[#00E5FF] absolute left-2.5 pointer-events-none" aria-hidden="true" />
               <select
                 value={language}
                 onChange={(e) => onChangeLanguage(e.target.value as LanguageCode)}
                 aria-label="Select interface and voice language"
-                className="pl-8 pr-3 py-1.5 rounded-lg bg-[#1B1F26] border border-[#262B34] text-[13px] text-[#FAF6EE] hover:border-[#3D8BFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F6FFF] cursor-pointer"
+                className="pl-8 pr-3 py-1.5 rounded-lg bg-[#221438] border border-[#452D6D] text-[13px] text-[#F6F0FF] hover:border-[#00E5FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8FF2E] cursor-pointer"
               >
                 {SUPPORTED_LANGUAGES.map((lang) => (
                   <option key={lang.code} value={lang.code}>
@@ -321,14 +339,14 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
                     setAudioMenuOpen((o) => !o);
                   }
                 }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium border transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F6FFF] ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-bold border transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8FF2E] ${
                   !soundUnlocked
-                    ? 'bg-[#1F6FFF] border-[#3D8BFF] text-white shadow-[0_0_16px_rgba(31,111,255,0.45)] hover:bg-[#0A52E0]'
+                    ? 'bg-[#C8FF2E] border-[#C8FF2E] text-[#12091E] shadow-[0_0_16px_rgba(200,255,46,0.4)] hover:bg-[#d8ff66]'
                     : muted
-                      ? 'bg-[#1B1F26] border-[#262B34] text-[#D9C7A3]'
+                      ? 'bg-[#221438] border-[#452D6D] text-[#D6C8F0]'
                       : sirenActive
-                        ? 'bg-[#FF4D5E] border-[#FF4D5E] text-white'
-                        : 'bg-[#1B1F26] border-[#262B34] text-[#FAF6EE] hover:border-[#3D8BFF]'
+                        ? 'bg-[#FF3D7F] border-[#FF3D7F] text-white'
+                        : 'bg-[#221438] border-[#00E5FF]/50 text-[#00E5FF] hover:border-[#C8FF2E]'
                 }`}
                 aria-label="Alert sound controls"
               >
@@ -345,15 +363,15 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
               </button>
 
               {audioMenuOpen && (
-                <div className="absolute right-0 mt-2 w-64 rounded-xl bg-[#14171C] border border-[#262B34] shadow-2xl p-3.5 z-50 space-y-3">
+                <div className="absolute right-0 mt-2 w-64 rounded-xl bg-[#160C24] border border-[#452D6D] shadow-2xl p-3.5 z-50 space-y-3">
                   <div className="flex items-center justify-between text-[13px]">
-                    <span className="font-semibold text-[#FAF6EE]">Alert Audio Status</span>
-                    <span className="text-[#2FD38C] font-medium">
+                    <span className="font-semibold text-[#F6F0FF]">Alert Audio Status</span>
+                    <span className="text-[#C8FF2E] font-bold">
                       {soundUnlocked ? 'Armed' : 'Locked'}
                     </span>
                   </div>
                   <div>
-                    <div className="flex justify-between text-[12px] text-[#D9C7A3] mb-1">
+                    <div className="flex justify-between text-[12px] text-[#D6C8F0] mb-1">
                       <span>Volume</span>
                       <span className="font-mono-tabular">{Math.round(volume * 100)}%</span>
                     </div>
@@ -364,7 +382,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
                       step={0.05}
                       value={volume}
                       onChange={(e) => onVolumeChange(Number(e.target.value))}
-                      className="w-full accent-[#1F6FFF]"
+                      className="w-full accent-[#C8FF2E]"
                       aria-label="Alert volume"
                     />
                   </div>
@@ -372,14 +390,14 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
                     <button
                       type="button"
                       onClick={onTestSound}
-                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#1F6FFF] hover:bg-[#0A52E0] text-white text-[12px] font-semibold"
+                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#C8FF2E] hover:bg-[#d8ff66] text-[#12091E] text-[12px] font-bold"
                     >
                       Test Sound
                     </button>
                     <button
                       type="button"
                       onClick={onToggleMute}
-                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#262B34] hover:bg-[#323844] text-[#FAF6EE] text-[12px] font-medium"
+                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#2E1D47] hover:bg-[#3e2960] text-[#F6F0FF] text-[12px] font-medium"
                     >
                       {muted ? 'Unmute' : 'Mute'}
                     </button>
@@ -392,21 +410,21 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
             <button
               type="button"
               onClick={onToggleDarkMode}
-              className="p-2 rounded-lg bg-[#1B1F26] border border-[#262B34] text-[#FAF6EE] hover:border-[#3D8BFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F6FFF]"
-              aria-label={darkMode ? 'Switch to Sand Light Canvas' : 'Switch to Dark Charcoal Canvas'}
-              title={darkMode ? 'Switch to Sand + Charcoal theme' : 'Switch to Full Charcoal Dark theme'}
+              className="p-2 rounded-lg bg-[#221438] border border-[#452D6D] text-[#FAF0D7] hover:border-[#FF9422] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8FF2E]"
+              aria-label={darkMode ? 'Switch to Mixed Pastel + Plum Light Canvas' : 'Switch to Deep Cosmic Plum Dark Canvas'}
+              title={darkMode ? 'Switch to Mixed Lavender-Mint-Apricot + Plum theme' : 'Switch to Cosmic Plum Dark theme'}
             >
-              {darkMode ? <Sun className="w-4 h-4 text-[#F5B544]" /> : <Moon className="w-4 h-4 text-[#3D8BFF]" />}
+              {darkMode ? <Sun className="w-4 h-4 text-[#FF9422]" /> : <Moon className="w-4 h-4 text-[#C8FF2E]" />}
             </button>
 
             {/* Live Clock */}
-            <div className="hidden lg:block font-mono-tabular text-[13px] text-[#D9C7A3] px-2">
+            <div className="hidden lg:block font-mono-tabular text-[13px] text-[#FF9422] font-semibold px-2">
               {clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
             </div>
 
             {/* Operator Avatar */}
             <div
-              className="w-8 h-8 rounded-full overflow-hidden border border-[#3D8BFF]/60 bg-[#1B1F26] flex items-center justify-center shrink-0"
+              className="w-8 h-8 rounded-full overflow-hidden border-2 border-[#FF3D7F] bg-[#221438] flex items-center justify-center shrink-0"
               title="Sarah Jenkins · On-Call SRE (Simulated Operator)"
             >
               {!avatarError ? (
@@ -418,15 +436,15 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <span className="text-[12px] font-bold text-[#FAF6EE]">SJ</span>
+                <span className="text-[12px] font-bold text-[#C8FF2E]">SJ</span>
               )}
             </div>
           </div>
         </header>
 
-        {/* Voice Availability Notice (friendly non-blocking banner if selected voice missing) */}
+        {/* Voice Availability Notice (only when installed voices are scanned and selected voice is missing) */}
         {voiceStatus && !voiceStatus.voiceFound && voiceStatus.message && (
-          <div className="px-4 lg:px-6 py-2 bg-[#1B1F26] text-[#F5B544] border-b border-[#262B34] text-[13px] flex items-center justify-between gap-2">
+          <div className="px-4 lg:px-6 py-2 bg-[#1B102B] text-[#FF9422] border-b border-[#332052] text-[13px] flex items-center justify-between gap-2">
             <span>{voiceStatus.message}</span>
           </div>
         )}
@@ -435,7 +453,7 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
         {isCriticalUnacked && activeIncident && (
           <div
             role="alert"
-            className="px-4 lg:px-6 py-3 bg-[#FF4D5E] text-white flex flex-wrap items-center justify-between gap-3 shadow-lg"
+            className="px-4 lg:px-6 py-3 bg-gradient-to-r from-[#FF3D7F] via-[#D92B68] to-[#FF9422] text-white flex flex-wrap items-center justify-between gap-3 shadow-lg"
           >
             <div className="flex items-center gap-3 min-w-0">
               <AlertOctagon className="w-5 h-5 shrink-0 animate-alert-shake" />
@@ -452,14 +470,14 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
               <button
                 type="button"
                 onClick={onSpeakAlert}
-                className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[13px] font-semibold whitespace-nowrap"
+                className="px-3 py-1.5 rounded-lg bg-[#12091E]/35 hover:bg-[#12091E]/55 text-white text-[13px] font-semibold whitespace-nowrap"
               >
                 Speak Alert
               </button>
               <button
                 type="button"
                 onClick={onAcknowledgeCritical}
-                className="px-4 py-1.5 rounded-lg bg-[#0E1013] hover:bg-[#1B1F26] text-white text-[13px] font-bold whitespace-nowrap shadow"
+                className="px-4 py-1.5 rounded-lg bg-[#C8FF2E] hover:bg-[#d8ff66] text-[#12091E] text-[13px] font-extrabold whitespace-nowrap shadow"
               >
                 Acknowledge & Stop Siren
               </button>
@@ -468,20 +486,26 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
         )}
 
         {/* Mobile Disclaimer Strip */}
-        <div className="md:hidden px-4 py-1.5 bg-[#1B1F26] text-[#D9C7A3] text-[12px] flex items-center justify-between border-b border-[#262B34]">
+        <div className="md:hidden px-4 py-1.5 bg-[#1B102B] text-[#FAF0D7] text-[12px] flex items-center justify-between border-b border-[#332052]">
           <span>Fake data only. IT demo, not patient care.</span>
-          <span className="font-semibold text-[#3D8BFF]">{demoMode ? 'Demo ON' : 'Sandbox'}</span>
+          <span className="font-bold text-[#C8FF2E]">{demoMode ? 'Demo ON' : 'Sandbox'}</span>
         </div>
 
-        {/* Main Viewport Canvas (Sand #F3EBDC in Light, Charcoal #0E1013 in Dark) */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 md:pb-10 max-w-[1440px] w-full mx-auto">
+        {/* Main Viewport Canvas */}
+        <main
+          className={
+            is3dPage
+              ? 'flex-1 w-full relative overflow-hidden min-h-[calc(100vh-4rem)]'
+              : 'flex-1 p-4 sm:p-6 lg:p-8 pb-24 md:pb-10 max-w-[1440px] w-full mx-auto'
+          }
+        >
           {children}
         </main>
       </div>
 
       {/* Mobile Bottom Navigation (Compact <= 15% viewport height) */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#0E1013] border-t border-[#262B34] px-2 py-1.5 flex items-center justify-around"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#12091E] border-t-2 border-[#332052] px-1.5 py-1 flex items-center justify-around"
         aria-label="Mobile Navigation"
       >
         {NAV_ITEMS.map((item) => {
@@ -492,12 +516,12 @@ export const LayoutShell: React.FC<LayoutShellProps> = ({
               key={item.id}
               type="button"
               onClick={() => onNavigate(item.id)}
-              className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-lg min-h-[44px] text-[11px] font-medium ${
-                active ? 'text-[#3D8BFF]' : 'text-[#D9C7A3]/80'
+              className={`flex flex-col items-center justify-center gap-0.5 px-1.5 py-1 rounded-lg min-h-[44px] text-[11px] font-semibold ${
+                active ? 'text-[#C8FF2E]' : 'text-[#D6C8F0]/80'
               }`}
             >
               <Icon className="w-4 h-4" />
-              <span className="whitespace-nowrap">{item.label.split(' ')[0]}</span>
+              <span className="whitespace-nowrap">{item.shortLabel}</span>
             </button>
           );
         })}

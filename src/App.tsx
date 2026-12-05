@@ -7,6 +7,7 @@ import { HistoryPage } from './components/HistoryPage';
 import { IncidentPage } from './components/IncidentPage';
 import { LayoutShell, type PageId } from './components/LayoutShell';
 import { OpsAssistantChat } from './components/OpsAssistantChat';
+import { ThreeInfraScene } from './components/ThreeInfraScene';
 import {
   SUPPORTED_LANGUAGES,
   type LanguageCode,
@@ -220,7 +221,6 @@ export default function App() {
 
   const handleTriggerScenario = async (scenarioId: ScenarioId, isMainDemo = false) => {
     setLoadingScenario(scenarioId);
-    // Unlock audio on user click if not yet armed
     if (!soundUnlocked) {
       const ok = await audioEngine.unlock();
       if (ok) setSoundUnlocked(true);
@@ -445,23 +445,29 @@ export default function App() {
         onSpeakAlert={handleSpeakCurrentAlert}
       >
         {fetchError && (
-          <div className="mb-4 rounded-xl bg-[#F5B544]/20 border border-[#F5B544]/50 px-4 py-3 text-sm font-medium text-[#7C4A03] dark:text-[#F5B544]">
+          <div className="mb-4 rounded-xl bg-[#FF9422]/20 border-2 border-[#FF9422]/60 px-4 py-3 text-sm font-semibold text-[#8A4400] dark:text-[#FF9422]">
             {fetchError}
           </div>
         )}
 
         {loadingInitial || !snapshot ? (
-          <div className="space-y-6">
-            <div className="h-52 rounded-3xl bg-[#14171C]/20 dark:bg-[#14171C] animate-pulse" />
+          <div className="space-y-6 p-4">
+            <div className="h-52 rounded-3xl bg-[#160C24]/25 dark:bg-[#160C24] animate-pulse" />
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
               {[1, 2, 3, 4].map((n) => (
                 <div
                   key={n}
-                  className="h-28 rounded-2xl bg-[#FAF6EE]/70 dark:bg-[#14171C] animate-pulse"
+                  className="h-28 rounded-2xl bg-[#DFF7EE]/80 dark:bg-[#160C24] animate-pulse"
                 />
               ))}
             </div>
           </div>
+        ) : page === '3d-twin' ? (
+          <ThreeInfraScene
+            services={snapshot.services}
+            activeIncident={snapshot.activeIncident}
+            onInspectIncident={() => setPage('incident')}
+          />
         ) : (
           <AnimatePresence mode="wait">
             <motion.div
@@ -481,6 +487,7 @@ export default function App() {
                   onTriggerScenario={(id) => handleTriggerScenario(id, false)}
                   onResetHealthy={handleResetHealthy}
                   onInspectIncident={() => setPage('incident')}
+                  onOpen3dTwin={() => setPage('3d-twin')}
                 />
               )}
 
@@ -513,7 +520,7 @@ export default function App() {
         )}
       </LayoutShell>
 
-      {/* Floating Ops Assistant Chat */}
+      {/* Floating Ops Assistant Chat & Gemini Live Voice */}
       <OpsAssistantChat
         language={language}
         autoSpeak={autoSpeak}
@@ -534,12 +541,12 @@ export default function App() {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto px-4 py-3 rounded-xl shadow-xl border text-sm font-medium ${
+            className={`pointer-events-auto px-4 py-3 rounded-xl shadow-xl border-2 text-sm font-semibold ${
               t.tone === 'success'
-                ? 'bg-[#0E1013] border-[#2FD38C] text-[#2FD38C]'
+                ? 'bg-[#12091E] border-[#C8FF2E] text-[#C8FF2E]'
                 : t.tone === 'error'
-                  ? 'bg-[#0E1013] border-[#FF4D5E] text-[#FF4D5E]'
-                  : 'bg-[#14171C] border-[#3D8BFF] text-[#FAF6EE]'
+                  ? 'bg-[#12091E] border-[#FF3D7F] text-[#FF85AE]'
+                  : 'bg-[#160C24] border-[#00E5FF] text-[#F6F0FF]'
             }`}
           >
             {t.title}

@@ -1,5 +1,6 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import type {
+  ConversationTurn,
   DiagnosisResult,
   FixActionType,
   FixOption,
@@ -9,6 +10,7 @@ import type {
   ScenarioId,
   ServiceId,
   SimulatedService,
+  TrendDayBucket,
   UrgencyLevel,
 } from '../src/types/sentinel.ts';
 
@@ -1028,50 +1030,145 @@ export async function generateOpsChatReply(params: {
   services: SimulatedService[];
   activeIncident: IncidentRecord | null;
   recentLogs: LogEntry[];
+  recentTrends?: TrendDayBucket[];
+  history?: ConversationTurn[];
   simulateAiFailure: boolean;
 }): Promise<{ reply: string; source: 'gemini' | 'rule-based-fallback' }> {
-  const { question, language, services, activeIncident, recentLogs, simulateAiFailure } = params;
+  const {
+    question,
+    language,
+    services,
+    activeIncident,
+    recentLogs,
+    recentTrends = [],
+    history = [],
+    simulateAiFailure,
+  } = params;
+
+  const trendTotals = recentTrends.reduce(
+    (acc, day) => ({
+      dbDelay: acc.dbDelay + day.dbDelay,
+      highCpu: acc.highCpu + day.highCpu,
+      memoryLeak: acc.memoryLeak + day.memoryLeak,
+      networkFailure: acc.networkFailure + day.networkFailure,
+      unknownAnomaly: acc.unknownAnomaly + day.unknownAnomaly,
+      total: acc.total + day.total,
+    }),
+    { dbDelay: 0, highCpu: 0, memoryLeak: 0, networkFailure: 0, unknownAnomaly: 0, total: 0 }
+  );
 
   const fallbackReply = (): { reply: string; source: 'rule-based-fallback' } => {
-    const affected = services.filter((s) => s.status !== 'healthy').map((s) => s.name);
-    if (!activeIncident) {
+    const affected = services.filter((s) => s.status !== 'healthy');
+    const affectedNames = affected.map((s) => `${s.name} (${s.responseTimeMs}ms)`);
+    const q = question.toLowerCase();
+
+    // Handle 30-day trends / recurring weakness questions even when system is healthy
+    if (
+      q.includes('trend') ||
+      q.includes('30') ||
+      q.includes('recurr') ||
+      q.includes('weakness') ||
+      q.includes('frequent') ||
+      q.includes('history')
+    ) {
+      const topEntry = [
+        { name: 'Database Delay', count: trendTotals.dbDelay },
+        { name: 'High CPU', count: trendTotals.highCpu },
+        { name: 'Memory Leak', count: trendTotals.memoryLeak },
+        { name: 'Network Failure', count: trendTotals.networkFailure },
+      ].sort((a, b) => b.count - a.count)[0];
+
+      const trendReplies: Record<LanguageCode, string> = {
+        en: `Over the last 30 days there were ${trendTotals.total} simulated incidents. The most frequent weakness is ${topEntry.name} (${topEntry.count} occurrences), followed by High CPU (${trendTotals.highCpu}) and Memory Leak (${trendTotals.memoryLeak}).`,
+        ta: `கடந்த 30 நாட்களில் ${trendTotals.total} நிகழ்வுகள் பதிவாகியுள்ளன. இதில் ${topEntry.name} (${topEntry.count} முறை) முதன்மையான தொடர் பலவீனமாக உள்ளது.`,
+        hi: `पिछले 30 दिनों में ${trendTotals.total} घटनाएं दर्ज हुई हैं। सबसे प्रमुख कमज़ोरी ${topEntry.name} (${topEntry.count} बार) रही है।`,
+        te: `గత 30 రోజులలో ${trendTotals.total} సంఘటనలు నమోదయ్యాయి. అత్యధికంగా ${topEntry.name} (${topEntry.count} సార్లు) పునరావృతమైంది.`,
+        ml: `കഴിഞ്ഞ 30 ദിവസത്തിനുള്ളിൽ ${trendTotals.total} സംഭവങ്ങൾ രേഖപ്പെടുത്തി. ഏറ്റവും കൂടുതൽ ആവർത്തിച്ചത് ${topEntry.name} (${topEntry.count} തവണ) ആണ്.`,
+        kn: `ಕಳೆದ 30 ದಿನಗಳಲ್ಲಿ ${trendTotals.total} ಘಟನೆಗಳು ದಾಖಲಾಗಿವೆ. ಅತಿ ಹೆಚ್ಚು ಪುನರಾವರ್ತನೆಯಾದದ್ದು ${topEntry.name} (${topEntry.count} ಬಾರಿ).`,
+      };
+      return { reply: trendReplies[language] || trendReplies.en, source: 'rule-based-fallback' };
+    }
+
+    if (!activeIncident || activeIncident.status === 'resolved') {
+      const db = services.find((s) => s.id === 'database');
+      const api = services.find((s) => s.id === 'api');
+      const net = services.find((s) => s.id === 'network');
+
+      if (q.includes('cpu') || q.includes('mem') || q.includes('latency') || q.includes('metric') || q.includes('status')) {
+        return {
+          reply: `Live telemetry: all 6 services are healthy. API ${api?.responseTimeMs ?? 34}ms (${api?.cpuPercent ?? 28}% CPU), Database ${db?.responseTimeMs ?? 21}ms (${db?.memoryPercent ?? 48}% RAM), Network ${net?.responseTimeMs ?? 12}ms (${net?.errorRate ?? 0}% err).`,
+          source: 'rule-based-fallback',
+        };
+      }
+
+      const resolvedNote =
+        activeIncident?.status === 'resolved'
+          ? ` Last incident ${activeIncident.id} was resolved via "${activeIncident.approvedFixTitle}" (${activeIncident.mttrSeconds ?? 24}s MTTR).`
+          : '';
+
       const healthyMsgs: Record<LanguageCode, string> = {
-        en: 'All 6 simulated hospital IT services are currently healthy. You can trigger a scenario in Chaos Lab or click "Run Demo" to walk through a self-healing incident.',
-        ta: 'தற்போது 6 மாதிரி மருத்துவமனை IT சேவைகளும் சீராக இயங்குகின்றன. Chaos Lab மூலம் ஒரு சோதனையைத் தொடங்கலாம்.',
-        hi: 'सभी 6 सिम्युलेटेड अस्पताल IT सेवाएं अभी स्वस्थ हैं। आप Chaos Lab से कोई परिदृश्य शुरू कर सकते हैं।',
-        te: 'ప్రస్తుతం 6 సిమ్యులేటెడ్ ఆసుపత్రి IT సేవలు ఆరోగ్యంగా ఉన్నాయి. Chaos Lab నుండి మీరు డెమోను ప్రారంభించవచ్చు.',
-        ml: 'നിലവിൽ 6 സിമുലേറ്റഡ് ആശുപത്രി IT സേവനങ്ങളും സാധാരണ നിലയിലാണ്. Chaos Lab വഴി ഡെമോ ആരംഭിക്കാം.',
-        kn: 'ಪ್ರಸ್ತುತ ಎಲ್ಲಾ 6 ಸಿಮ್ಯುಲೇಟೆಡ್ ಆಸ್ಪತ್ರೆ IT ಸೇವೆಗಳು ಆರೋಗ್ಯಕರವಾಗಿವೆ. Chaos Lab ಮೂಲಕ ಡೆಮೊ ಪ್ರಾರಂಭಿಸಬಹುದು.',
+        en: `All 6 simulated hospital IT services are currently healthy (API ${api?.responseTimeMs ?? 34}ms, Database ${db?.responseTimeMs ?? 21}ms).${resolvedNote} Trigger any Chaos Lab scenario or inspect the 30-day Recent Trends chart (${trendTotals.total} historical events).`,
+        ta: `தற்போது 6 மாதிரி மருத்துவமனை IT சேவைகளும் சீராக இயங்குகின்றன (API ${api?.responseTimeMs ?? 34}ms, Database ${db?.responseTimeMs ?? 21}ms). Chaos Lab மூலம் ஒரு சோதனையைத் தொடங்கலாம்.`,
+        hi: `सभी 6 सिम्युलेटेड अस्पताल IT सेवाएं अभी स्वस्थ हैं (API ${api?.responseTimeMs ?? 34}ms, Database ${db?.responseTimeMs ?? 21}ms)। आप Chaos Lab से कोई परिदृश्य शुरू कर सकते हैं।`,
+        te: `ప్రస్తుతం 6 సిమ్యులేటెడ్ ఆసుపత్రి IT సేవలు ఆరోగ్యంగా ఉన్నాయి (API ${api?.responseTimeMs ?? 34}ms, Database ${db?.responseTimeMs ?? 21}ms). Chaos Lab నుండి డెమో ప్రారంభించవచ్చు.`,
+        ml: `നിലവിൽ 6 സിമുലേറ്റഡ് ആശുപത്രി IT സേവനങ്ങളും സാധാരണ നിലയിലാണ് (API ${api?.responseTimeMs ?? 34}ms, Database ${db?.responseTimeMs ?? 21}ms).`,
+        kn: `ಪ್ರಸ್ತುತ ಎಲ್ಲಾ 6 ಸಿಮ್ಯುಲೇಟೆಡ್ ಆಸ್ಪತ್ರೆ IT ಸೇವೆಗಳು ಆರೋಗ್ಯಕರವಾಗಿವೆ (API ${api?.responseTimeMs ?? 34}ms, Database ${db?.responseTimeMs ?? 21}ms).`,
       };
       return { reply: healthyMsgs[language] || healthyMsgs.en, source: 'rule-based-fallback' };
     }
 
     const diag = activeIncident.diagnosis;
     const rec = diag?.fixOptions.find((f) => f.recommended);
-    if (language === 'en') {
-      const q = question.toLowerCase();
-      if (q.includes('affect') || q.includes('impact')) {
+
+    if (q.includes('affect') || q.includes('impact') || q.includes('down') || q.includes('which service')) {
+      const impactText = affectedNames.length > 0 ? affectedNames.join(', ') : 'None currently degraded';
+      return {
+        reply: `Impacted services (${affected.length}): ${impactText}. Root cause: ${diag?.rootCauseServiceName ?? activeIncident.rootCauseServiceId}.`,
+        source: 'rule-based-fallback',
+      };
+    }
+
+    if (q.includes('cost') || q.includes('price') || q.includes('dollar') || q.includes('budget')) {
+      const opts = (diag?.fixOptions ?? [])
+        .map((f) => `${f.title}: +$${f.extraCostPerHourUsd.toFixed(2)}/hr`)
+        .join('; ');
+      return {
+        reply: opts
+          ? `Estimated hourly cloud costs for proposed fixes: ${opts}.`
+          : 'No active automated fix cost estimates right now because human investigation is recommended.',
+        source: 'rule-based-fallback',
+      };
+    }
+
+    if (q.includes('why') || q.includes('simple') || q.includes('explain')) {
+      return {
+        reply: diag?.simplerExplanation || diag?.plainLanguageCause || activeIncident.title,
+        source: 'rule-based-fallback',
+      };
+    }
+
+    if (q.includes('safe') || q.includes('fix') || q.includes('recommend') || q.includes('what should')) {
+      if (diag?.uncertain) {
         return {
-          reply: `Currently impacted services (${affected.length}): ${affected.join(', ') || 'None'}. Root cause appears to be ${diag?.rootCauseServiceName ?? activeIncident.rootCauseServiceId}.`,
-          source: 'rule-based-fallback',
-        };
-      }
-      if (q.includes('safe') || q.includes('fix') || q.includes('recommend')) {
-        return {
-          reply: diag?.uncertain
-            ? 'Evidence is inconclusive right now—human inspection is safest before running an automated fix.'
-            : `The recommended option is "${rec?.title ?? 'Rolling Restart'}" (${rec?.benefit ?? 'fastest recovery'}) with a risk score of ${rec?.riskScore ?? 25}/100.`,
+          reply: `Evidence is inconclusive (${diag.confidence}% confidence). Human investigation is safest before running an automated fix: ${diag.investigationSteps[0] ?? 'check raw telemetry logs'}.`,
           source: 'rule-based-fallback',
         };
       }
       return {
-        reply: `${diag?.plainLanguageCause ?? activeIncident.title} Confidence: ${diag?.confidence ?? 85}%. Affected: ${affected.join(', ') || 'None'}.`,
+        reply: `Safest recommended fix: "${rec?.title ?? 'Rolling Service Restart'}" — ${rec?.benefit ?? 'restores baseline'} (Risk ${rec?.riskScore ?? 25}/100, est. recovery ${rec?.estimatedRecoverySec ?? 20}s, +$${(rec?.extraCostPerHourUsd ?? 0).toFixed(2)}/hr).`,
+        source: 'rule-based-fallback',
+      };
+    }
+
+    if (q.includes('summar') || q.includes('status') || q.includes('detail')) {
+      return {
+        reply: `Incident ${activeIncident.id} (${activeIncident.urgency}): ${diag?.plainLanguageCause ?? activeIncident.title} Confidence ${diag?.confidence ?? 88}%. Impacted: ${affectedNames.join(', ') || 'None'}.`,
         source: 'rule-based-fallback',
       };
     }
 
     return {
-      reply: `${diag?.plainLanguageCause ?? activeIncident.title} (${affected.join(', ')})`,
+      reply: `${diag?.plainLanguageCause ?? activeIncident.title} Confidence: ${diag?.confidence ?? 85}%. Affected: ${affectedNames.join(', ') || 'None'}.${rec ? ` Recommended fix: ${rec.title}.` : ''}`,
       source: 'rule-based-fallback',
     };
   };
@@ -1095,6 +1192,7 @@ export async function generateOpsChatReply(params: {
         cpuPercent: s.cpuPercent,
         memoryPercent: s.memoryPercent,
         errorRate: s.errorRate,
+        replicas: s.replicas,
         affectedByCascade: s.affectedByCascade,
       })),
       activeIncident: activeIncident
@@ -1106,18 +1204,29 @@ export async function generateOpsChatReply(params: {
             affectedServices: activeIncident.affectedServices,
             diagnosis: activeIncident.diagnosis?.plainLanguageCause,
             confidence: activeIncident.diagnosis?.confidence,
-            recommendedFix: activeIncident.diagnosis?.fixOptions.find((f) => f.recommended)?.title,
+            fixOptions: activeIncident.diagnosis?.fixOptions.map((f) => ({
+              title: f.title,
+              recommended: f.recommended,
+              riskScore: f.riskScore,
+              extraCostPerHourUsd: f.extraCostPerHourUsd,
+            })),
           }
         : null,
-      recentLogs: recentLogs.slice(0, 5),
+      recentTrendsSummary30d: trendTotals,
+      recentLogs: recentLogs.slice(0, 6),
     };
+
+    const transcriptText = history
+      .slice(-6)
+      .map((turn) => `${turn.role === 'user' ? 'Operator' : 'Sentinel'}: ${turn.content}`)
+      .join('\n');
 
     const response = await ai.models.generateContent({
       model: 'gemini-4-hydrogen',
-      contents: `User question: ${question}\n\nLive system context:\n${JSON.stringify(context)}`,
+      contents: `${transcriptText ? `Recent conversation:\n${transcriptText}\n\n` : ''}Current user question: ${question}\n\nLive system context:\n${JSON.stringify(context)}`,
       config: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        systemInstruction: `You are the PROJECT SENTINEL Ops Assistant for a SIMULATED hospital IT appointment infrastructure (never patient care or clinical medical advice). Answer concisely in 2-4 plain sentences in ${targetLang}, citing exact metrics or service names from the live context.`,
+        systemInstruction: `You are the PROJECT SENTINEL Ops Assistant for a SIMULATED hospital IT appointment infrastructure (never patient care or clinical medical advice). Answer clearly and helpfully in 2-4 concise sentences in ${targetLang}, citing exact live metrics, 30-day trends, or service names from the live context.`,
       },
     });
 

@@ -1,11 +1,13 @@
 import 'dotenv/config';
 import express from 'express';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { attachLiveVoiceServer } from './server/live.ts';
 import { simulator } from './server/simulator.ts';
-import { loadStore } from './server/store.ts';
-import type { LanguageCode, ScenarioId } from './src/types/sentinel.ts';
+import { getIncidentTrends30d, loadStore } from './server/store.ts';
+import type { ConversationTurn, LanguageCode, ScenarioId } from './src/types/sentinel.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -53,6 +55,10 @@ async function startServer() {
   app.get('/api/history', (_req, res) => {
     const store = loadStore();
     res.json(store);
+  });
+
+  app.get('/api/trends', (_req, res) => {
+    res.json({ trends: getIncidentTrends30d() });
   });
 
   app.post('/api/scenarios/trigger', async (req, res) => {
@@ -192,7 +198,22 @@ async function startServer() {
         return;
       }
       const language = sanitizeLanguage(req.body?.language);
-      const reply = await simulator.chat(question, language);
+      const rawHistory = Array.isArray(req.body?.history) ? req.body.history : [];
+      const history: ConversationTurn[] = rawHistory
+        .filter(
+          (item: unknown): item is ConversationTurn =>
+            typeof item === 'object' &&
+            item !== null &&
+            ((item as ConversationTurn).role === 'user' || (item as ConversationTurn).role === 'assistant') &&
+            typeof (item as ConversationTurn).content === 'string'
+        )
+        .slice(-8)
+        .map((item: ConversationTurn) => ({
+          role: item.role,
+          content: item.content.slice(0, 600),
+        }));
+
+      const reply = await simulator.chat(question, language, history);
       res.json(reply);
     } catch (err) {
       console.error('Ops chat error:', err);
@@ -231,7 +252,10 @@ async function startServer() {
     });
   }
 
-  app.listen(port, '0.0.0.0', () => {
+  const server = http.createServer(app);
+  attachLiveVoiceServer(server);
+
+  server.listen(port, '0.0.0.0', () => {
     console.log(`PROJECT SENTINEL listening on http://0.0.0.0:${port}`);
   });
 }

@@ -4,7 +4,9 @@ import {
   Activity,
   AlertTriangle,
   ArrowRight,
+  BarChart3,
   Bell,
+  Box,
   CheckCircle2,
   Cpu,
   Database,
@@ -22,7 +24,10 @@ import {
 import {
   Area,
   AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
+  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -45,6 +50,7 @@ interface DashboardPageProps {
   onTriggerScenario: (id: ScenarioId) => void;
   onResetHealthy: () => void;
   onInspectIncident: () => void;
+  onOpen3dTwin: () => void;
 }
 
 const SERVICE_ICONS: Record<ServiceId, React.ComponentType<{ className?: string }>> = {
@@ -144,26 +150,23 @@ function getStatusStyles(status: SimulatedService['status']) {
   if (status === 'critical') {
     return {
       label: 'Critical',
-      textClass: 'text-[#FF4D5E]',
-      bgClass: 'bg-[#FF4D5E]/15 border-[#FF4D5E]/40',
-      dotClass: 'bg-[#FF4D5E]',
+      textClass: 'text-[#B9124E] dark:text-[#FF85AE]',
+      bgClass: 'bg-[#FF3D7F]/20 border-[#FF3D7F]/60',
       Icon: ShieldAlert,
     };
   }
   if (status === 'degraded') {
     return {
       label: 'Degraded',
-      textClass: 'text-[#D97706] dark:text-[#F5B544]',
-      bgClass: 'bg-[#F5B544]/15 border-[#F5B544]/40',
-      dotClass: 'bg-[#F5B544]',
+      textClass: 'text-[#9E4E00] dark:text-[#FF9422]',
+      bgClass: 'bg-[#FF9422]/20 border-[#FF9422]/60',
       Icon: AlertTriangle,
     };
   }
   return {
     label: 'Healthy',
-    textClass: 'text-[#0D8A57] dark:text-[#2FD38C]',
-    bgClass: 'bg-[#2FD38C]/15 border-[#2FD38C]/35',
-    dotClass: 'bg-[#2FD38C]',
+    textClass: 'text-[#045E48] dark:text-[#C8FF2E]',
+    bgClass: 'bg-[#00C49A]/20 border-[#00C49A]/50 dark:bg-[#C8FF2E]/15 dark:border-[#C8FF2E]/50',
     Icon: CheckCircle2,
   };
 }
@@ -177,9 +180,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onTriggerScenario,
   onResetHealthy,
   onInspectIncident,
+  onOpen3dTwin,
 }) => {
   const animatedHealth = useCountUp(snapshot.healthScore);
   const animatedMttr = useCountUp(snapshot.mttrSeconds);
+  const [trendLayout, setTrendLayout] = useState<'stacked' | 'grouped'>('stacked');
 
   const activeIncident: IncidentRecord | null = snapshot.activeIncident;
   const hasIncident = Boolean(activeIncident && activeIncident.status !== 'resolved');
@@ -202,6 +207,30 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     }));
   }, [snapshot.services]);
 
+  const trendStats = useMemo(() => {
+    const totals = snapshot.recentTrends.reduce(
+      (acc, d) => ({
+        dbDelay: acc.dbDelay + d.dbDelay,
+        highCpu: acc.highCpu + d.highCpu,
+        memoryLeak: acc.memoryLeak + d.memoryLeak,
+        networkFailure: acc.networkFailure + d.networkFailure,
+        unknownAnomaly: acc.unknownAnomaly + d.unknownAnomaly,
+        total: acc.total + d.total,
+      }),
+      { dbDelay: 0, highCpu: 0, memoryLeak: 0, networkFailure: 0, unknownAnomaly: 0, total: 0 }
+    );
+
+    const ranked = [
+      { label: 'Database Delay', count: totals.dbDelay, color: '#FF3D7F' },
+      { label: 'High CPU', count: totals.highCpu, color: '#FF9422' },
+      { label: 'Memory Leak', count: totals.memoryLeak, color: '#C8FF2E' },
+      { label: 'Network Failure', count: totals.networkFailure, color: '#00E5FF' },
+      { label: 'Unknown Anomaly', count: totals.unknownAnomaly, color: '#A99BFF' },
+    ].sort((a, b) => b.count - a.count);
+
+    return { totals, ranked, topCulprit: ranked[0] };
+  }, [snapshot.recentTrends]);
+
   const serviceById = useMemo(() => {
     const map = new Map<ServiceId, SimulatedService>();
     for (const s of snapshot.services) map.set(s.id, s);
@@ -218,13 +247,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <motion.div
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="rounded-2xl bg-[#14171C] text-[#FAF6EE] border border-[#3D8BFF]/50 p-4 sm:p-5 shadow-[0_12px_32px_rgba(31,111,255,0.2)] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+          className="rounded-2xl bg-[#160C24] text-[#F6F0FF] border-2 border-[#C8FF2E] p-4 sm:p-5 shadow-[0_12px_32px_rgba(200,255,46,0.2)] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
         >
           <div className="space-y-1">
-            <div className="text-[12px] uppercase tracking-wider font-bold text-[#3D8BFF]">
+            <div className="text-[12px] uppercase tracking-wider font-extrabold text-[#C8FF2E]">
               Guided Walkthrough · Main Database Delay Demo
             </div>
-            <p className="text-sm text-[#E8DCC4]">
+            <p className="text-sm text-[#FAF0D7]">
               {hasIncident
                 ? 'Fault detected! Database Service latency spiked and cascaded to API & Web App. Open the Incident Console to inspect AI evidence and approve the safest fix.'
                 : 'Simulation recovered! All 6 services returned to baseline latency and the incident record was saved for future AI learning.'}
@@ -235,7 +264,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <button
                 type="button"
                 onClick={onInspectIncident}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1F6FFF] hover:bg-[#0A52E0] text-white text-sm font-semibold whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#C8FF2E] hover:bg-[#d8ff66] text-[#12091E] text-sm font-extrabold whitespace-nowrap"
               >
                 <span>Open Incident Workflow</span>
                 <ArrowRight className="w-4 h-4" />
@@ -244,7 +273,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <button
               type="button"
               onClick={onDismissWalkthrough}
-              className="px-3 py-2 rounded-xl bg-[#1B1F26] hover:bg-[#262B34] text-[#D9C7A3] text-sm font-medium"
+              className="px-3 py-2 rounded-xl bg-[#2E1D47] hover:bg-[#3f2861] text-[#D6C8F0] text-sm font-medium"
             >
               Dismiss
             </button>
@@ -252,26 +281,31 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </motion.div>
       )}
 
-      {/* Hero Banner: Charcoal to Electric Blue with soft Sand glow */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0E1013] via-[#14171C] to-[#0A52E0]/85 text-[#FAF6EE] border border-[#262B34] p-6 sm:p-8 lg:p-10 shadow-xl">
+      {/* Hero Banner: Weird Mixed Obsidian Plum + Electric Violet + Coral Magenta + Acid Chartreuse */}
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#12091E] via-[#261245] to-[#6D1B52] text-[#F6F0FF] border-2 border-[#FF3D7F]/60 p-6 sm:p-8 lg:p-10 shadow-xl">
         <div
-          className="pointer-events-none absolute -right-20 -bottom-24 w-80 h-80 rounded-full blur-3xl opacity-35"
-          style={{ background: 'radial-gradient(circle, #F3EBDC 0%, transparent 70%)' }}
+          className="pointer-events-none absolute -right-16 -bottom-20 w-80 h-80 rounded-full blur-3xl opacity-35"
+          style={{ background: 'radial-gradient(circle, #C8FF2E 0%, transparent 70%)' }}
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute top-[-60px] left-[45%] w-64 h-64 rounded-full blur-3xl opacity-30"
+          style={{ background: 'radial-gradient(circle, #00E5FF 0%, transparent 70%)' }}
           aria-hidden="true"
         />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="max-w-2xl space-y-3">
-            <div className="text-[12px] uppercase tracking-[0.08em] font-semibold text-[#D9C7A3]">
+            <div className="text-[12px] uppercase tracking-[0.08em] font-bold text-[#00E5FF]">
               Simulated Hospital Appointment Infrastructure · IT Operations Only
             </div>
             <h1 className="font-display font-extrabold text-[clamp(2.25rem,4.5vw,3.75rem)] leading-[1.08] tracking-[-0.02em] sentinel-brand-gradient">
               PROJECT SENTINEL
             </h1>
-            <p className="text-lg sm:text-xl font-semibold text-[#FAF6EE]">
+            <p className="text-lg sm:text-xl font-bold text-[#FAF0D7]">
               Detect. Diagnose. Heal. Safely.
             </p>
-            <p className="text-[15px] text-[#E8DCC4]/90 max-w-xl leading-relaxed">
-              Watches simulated hospital scheduling services in real time, explains root causes with evidence, compares recovery options, and waits for human approval before applying any fix.
+            <p className="text-[15px] text-[#E6DCFA] max-w-xl leading-relaxed">
+              Watches simulated hospital scheduling services in real time, tracks 30-day recurring bottlenecks, streams 3D cluster telemetry, and waits for human approval before applying any fix.
             </p>
           </div>
 
@@ -280,17 +314,26 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               type="button"
               onClick={onRunMainDemo}
               disabled={loadingScenario !== null}
-              className="inline-flex items-center gap-2.5 px-5 py-3 rounded-xl bg-[#1F6FFF] hover:bg-[#3D8BFF] disabled:opacity-60 text-white font-semibold text-sm shadow-[0_0_24px_rgba(31,111,255,0.5)] transition-all active:scale-95 whitespace-nowrap"
+              className="inline-flex items-center gap-2.5 px-5 py-3 rounded-xl bg-[#C8FF2E] hover:bg-[#d8ff66] disabled:opacity-60 text-[#12091E] font-extrabold text-sm shadow-[0_0_24px_rgba(200,255,46,0.45)] transition-all active:scale-95 whitespace-nowrap"
             >
               <Play className="w-4 h-4 fill-current" />
               <span>{loadingScenario === 'db-delay' ? 'Running Demo...' : 'Run Demo'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpen3dTwin}
+              className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-[#00E5FF]/20 hover:bg-[#00E5FF]/30 border-2 border-[#00E5FF] text-[#00E5FF] font-bold text-sm whitespace-nowrap"
+            >
+              <Box className="w-4 h-4" />
+              <span>Open 3D Twin</span>
             </button>
 
             {hasIncident && (
               <button
                 type="button"
                 onClick={onInspectIncident}
-                className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-[#FF4D5E] hover:bg-[#e53e4e] text-white font-semibold text-sm whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-[#FF3D7F] hover:bg-[#e52b6b] text-white font-bold text-sm whitespace-nowrap shadow-[0_0_20px_rgba(255,61,127,0.45)]"
               >
                 <AlertTriangle className="w-4 h-4" />
                 <span>Inspect Incident</span>
@@ -300,7 +343,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <button
               type="button"
               onClick={onResetHealthy}
-              className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-[#1B1F26]/90 hover:bg-[#262B34] border border-[#D9C7A3]/30 text-[#FAF6EE] font-medium text-sm whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-[#1B102B]/90 hover:bg-[#2E1D47] border border-[#FF9422]/60 text-[#FF9422] font-semibold text-sm whitespace-nowrap"
             >
               <RotateCcw className="w-4 h-4" />
               <span>Reset to Healthy</span>
@@ -309,19 +352,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
       </section>
 
-      {/* 4 KPI Cards */}
+      {/* 4 Mixed-Hue KPI Cards */}
       <section aria-label="Key Performance Indicators" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {/* KPI 1: Health Score with Radial Gauge */}
-        <div className="rounded-2xl bg-[#FAF6EE] dark:bg-[#14171C] border border-[#D9C7A3]/60 dark:border-[#262B34] p-5 shadow-sm flex items-center justify-between gap-4">
+        {/* KPI 1: Mint Pistachio Card */}
+        <div className="rounded-2xl bg-[#DFF7EE] dark:bg-[#160D24] border-2 border-[#00C49A]/60 dark:border-[#00E5FF]/40 p-5 shadow-sm flex items-center justify-between gap-4">
           <div>
-            <div className="text-[12px] uppercase tracking-[0.06em] font-semibold text-[#262B34]/75 dark:text-[#D9C7A3]/80">
+            <div className="text-[12px] uppercase tracking-[0.06em] font-bold text-[#045E48] dark:text-[#00E5FF]">
               Health Score
             </div>
-            <div className="mt-1 font-mono-tabular font-bold text-3xl text-[#0E1013] dark:text-[#FAF6EE]">
+            <div className="mt-1 font-mono-tabular font-extrabold text-3xl text-[#12091E] dark:text-[#F6F0FF]">
               {animatedHealth}
-              <span className="text-base font-medium text-[#262B34]/70 dark:text-[#D9C7A3]">/100</span>
+              <span className="text-base font-medium text-[#2E1D47]/70 dark:text-[#D6C8F0]">/100</span>
             </div>
-            <div className="mt-1 text-[13px] text-[#262B34]/80 dark:text-[#D9C7A3]/80">
+            <div className="mt-1 text-[13px] font-medium text-[#045E48] dark:text-[#C8FF2E]">
               {snapshot.healthScore >= 90 ? 'Optimal baseline' : 'Degraded cascade'}
             </div>
           </div>
@@ -332,7 +375,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               r="26"
               fill="none"
               stroke="currentColor"
-              className="text-[#E8DCC4] dark:text-[#262B34]"
+              className="text-[#B6EBDA] dark:text-[#2E1D47]"
               strokeWidth="6"
             />
             <circle
@@ -342,10 +385,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               fill="none"
               stroke={
                 snapshot.healthScore >= 85
-                  ? '#2FD38C'
+                  ? '#00A882'
                   : snapshot.healthScore >= 60
-                    ? '#F5B544'
-                    : '#FF4D5E'
+                    ? '#FF9422'
+                    : '#FF3D7F'
               }
               strokeWidth="6"
               strokeLinecap="round"
@@ -356,81 +399,228 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </svg>
         </div>
 
-        {/* KPI 2: Active Incidents */}
-        <div className="rounded-2xl bg-[#FAF6EE] dark:bg-[#14171C] border border-[#D9C7A3]/60 dark:border-[#262B34] p-5 shadow-sm flex flex-col justify-between">
+        {/* KPI 2: Warm Butter-Apricot Card */}
+        <div className="rounded-2xl bg-[#FAF0D7] dark:bg-[#160D24] border-2 border-[#FF9422]/65 dark:border-[#FF3D7F]/45 p-5 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[12px] uppercase tracking-[0.06em] font-semibold text-[#262B34]/75 dark:text-[#D9C7A3]/80">
+            <span className="text-[12px] uppercase tracking-[0.06em] font-bold text-[#9E4E00] dark:text-[#FF9422]">
               Active Incidents
             </span>
-            <Activity className={`w-4 h-4 ${hasIncident ? 'text-[#FF4D5E]' : 'text-[#2FD38C]'}`} />
+            <Activity className={`w-4 h-4 ${hasIncident ? 'text-[#FF3D7F]' : 'text-[#00A882]'}`} />
           </div>
-          <div className="mt-2 font-mono-tabular font-bold text-3xl text-[#0E1013] dark:text-[#FAF6EE]">
+          <div className="mt-2 font-mono-tabular font-extrabold text-3xl text-[#12091E] dark:text-[#F6F0FF]">
             {snapshot.activeIncidentCount}
           </div>
-          <div className="mt-1 text-[13px] text-[#262B34]/80 dark:text-[#D9C7A3]/80">
+          <div className="mt-1 text-[13px] font-medium text-[#2E1D47] dark:text-[#D6C8F0]">
             {hasIncident ? activeIncident?.urgency + ' · ' + activeIncident?.id : 'No active alerts'}
           </div>
         </div>
 
-        {/* KPI 3: MTTR */}
-        <div className="rounded-2xl bg-[#FAF6EE] dark:bg-[#14171C] border border-[#D9C7A3]/60 dark:border-[#262B34] p-5 shadow-sm flex flex-col justify-between">
+        {/* KPI 3: Orchid Blush Card */}
+        <div className="rounded-2xl bg-[#F6E4F6] dark:bg-[#160D24] border-2 border-[#DF87E8]/75 dark:border-[#C8FF2E]/40 p-5 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[12px] uppercase tracking-[0.06em] font-semibold text-[#262B34]/75 dark:text-[#D9C7A3]/80">
+            <span className="text-[12px] uppercase tracking-[0.06em] font-bold text-[#7D1A85] dark:text-[#FF85AE]">
               Mean Time to Recover
             </span>
-            <span className="text-[12px] font-semibold text-[#1F6FFF] dark:text-[#3D8BFF]">AI-assisted</span>
+            <span className="text-[12px] font-bold text-[#4328D9] dark:text-[#C8FF2E]">AI-assisted</span>
           </div>
-          <div className="mt-2 font-mono-tabular font-bold text-3xl text-[#0E1013] dark:text-[#FAF6EE]">
+          <div className="mt-2 font-mono-tabular font-extrabold text-3xl text-[#12091E] dark:text-[#F6F0FF]">
             {animatedMttr}s
           </div>
-          <div className="mt-1 text-[13px] text-[#262B34]/80 dark:text-[#D9C7A3]/80">
+          <div className="mt-1 text-[13px] font-medium text-[#2E1D47] dark:text-[#D6C8F0]">
             Across {snapshot.incidentHistoryCount} recorded demos
           </div>
         </div>
 
-        {/* KPI 4: Simulated Uptime */}
-        <div className="rounded-2xl bg-[#FAF6EE] dark:bg-[#14171C] border border-[#D9C7A3]/60 dark:border-[#262B34] p-5 shadow-sm flex flex-col justify-between">
+        {/* KPI 4: Periwinkle Ice Card */}
+        <div className="rounded-2xl bg-[#E4ECFF] dark:bg-[#160D24] border-2 border-[#7D8CFF]/75 dark:border-[#6246FF]/55 p-5 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[12px] uppercase tracking-[0.06em] font-semibold text-[#262B34]/75 dark:text-[#D9C7A3]/80">
+            <span className="text-[12px] uppercase tracking-[0.06em] font-bold text-[#3426B8] dark:text-[#00E5FF]">
               Simulated Uptime
             </span>
-            <span className="text-[12px] font-semibold text-[#0D8A57] dark:text-[#2FD38C]">30d window</span>
+            <span className="text-[12px] font-bold text-[#045E48] dark:text-[#C8FF2E]">30d window</span>
           </div>
-          <div className="mt-2 font-mono-tabular font-bold text-3xl text-[#0E1013] dark:text-[#FAF6EE]">
+          <div className="mt-2 font-mono-tabular font-extrabold text-3xl text-[#12091E] dark:text-[#F6F0FF]">
             {snapshot.uptimePercent.toFixed(2)}%
           </div>
-          <div className="mt-1 text-[13px] text-[#262B34]/80 dark:text-[#D9C7A3]/80">
+          <div className="mt-1 text-[13px] font-medium text-[#2E1D47] dark:text-[#D6C8F0]">
             6/6 simulated services monitored
           </div>
         </div>
       </section>
 
-      {/* Dependency Map + Live Telemetry Chart (Charcoal Contrast Panels) */}
+      {/* NEW: Recent Trends (Last 30 Days Incident Frequency by Type) */}
+      <section
+        aria-label="Recent Trends 30-Day Incident Frequency"
+        className="rounded-3xl bg-[#160C24] text-[#F6F0FF] border-2 border-[#00E5FF]/55 p-5 sm:p-6 shadow-lg space-y-5"
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#C8FF2E]/15 border border-[#C8FF2E]/60 flex items-center justify-center shrink-0">
+              <BarChart3 className="w-5 h-5 text-[#C8FF2E]" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display font-bold text-xl text-[#F6F0FF]">
+                  Recent Trends · 30-Day Incident Frequency by Type
+                </h2>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#FF3D7F]/20 border border-[#FF3D7F]/60 text-[#FF85AE] text-[11px] font-bold">
+                  {trendStats.totals.total} total events
+                </span>
+              </div>
+              <p className="text-[13px] text-[#D6C8F0]">
+                Visualizes recurring infrastructure weaknesses over the last 30 days. Top recurring fault:{' '}
+                <strong className="text-[#C8FF2E]">
+                  {trendStats.topCulprit.label} ({trendStats.topCulprit.count} incidents)
+                </strong>
+                .
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#0D0617] border border-[#332052] w-fit shrink-0">
+            <button
+              type="button"
+              onClick={() => setTrendLayout('stacked')}
+              className={`px-3 py-1.5 rounded-lg text-[12px] font-bold transition-colors ${
+                trendLayout === 'stacked'
+                  ? 'bg-[#C8FF2E] text-[#12091E]'
+                  : 'text-[#D6C8F0] hover:text-[#00E5FF]'
+              }`}
+            >
+              Stacked View
+            </button>
+            <button
+              type="button"
+              onClick={() => setTrendLayout('grouped')}
+              className={`px-3 py-1.5 rounded-lg text-[12px] font-bold transition-colors ${
+                trendLayout === 'grouped'
+                  ? 'bg-[#00E5FF] text-[#12091E]'
+                  : 'text-[#D6C8F0] hover:text-[#C8FF2E]'
+              }`}
+            >
+              Grouped View
+            </button>
+          </div>
+        </div>
+
+        {/* Recurring Weakness Breakdown Pills */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          {trendStats.ranked.map((item) => (
+            <div
+              key={item.label}
+              className="rounded-xl bg-[#1E1233] border border-[#332052] px-3 py-2.5 flex items-center justify-between gap-2"
+            >
+              <div className="min-w-0">
+                <div className="text-[11px] text-[#D6C8F0] truncate">{item.label}</div>
+                <div className="font-mono-tabular font-extrabold text-lg" style={{ color: item.color }}>
+                  {item.count}
+                </div>
+              </div>
+              <span
+                className="w-2.5 h-8 rounded-full shrink-0"
+                style={{ backgroundColor: item.color }}
+                aria-hidden="true"
+              />
+            </div>
+          ))}
+        </div>
+
+        {/* 30-Day Recharts BarChart */}
+        <div className="h-[270px] w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={snapshot.recentTrends} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+              <CartesianGrid stroke="rgba(214, 200, 240, 0.12)" strokeDasharray="3 3" />
+              <XAxis
+                dataKey="date"
+                stroke="#9E88C9"
+                tick={{ fontSize: 11, fill: '#D6C8F0' }}
+                minTickGap={16}
+              />
+              <YAxis
+                allowDecimals={false}
+                stroke="#9E88C9"
+                tick={{ fontSize: 11, fill: '#D6C8F0' }}
+              />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: '#12091E',
+                  borderColor: '#C8FF2E',
+                  borderRadius: '12px',
+                  color: '#F6F0FF',
+                  fontSize: '12px',
+                }}
+              />
+              <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
+              <Bar
+                dataKey="dbDelay"
+                name="Database Delay"
+                stackId={trendLayout === 'stacked' ? 'inc' : undefined}
+                fill="#FF3D7F"
+                radius={[3, 3, 0, 0]}
+              />
+              <Bar
+                dataKey="highCpu"
+                name="High CPU"
+                stackId={trendLayout === 'stacked' ? 'inc' : undefined}
+                fill="#FF9422"
+                radius={[3, 3, 0, 0]}
+              />
+              <Bar
+                dataKey="memoryLeak"
+                name="Memory Leak"
+                stackId={trendLayout === 'stacked' ? 'inc' : undefined}
+                fill="#C8FF2E"
+                radius={[3, 3, 0, 0]}
+              />
+              <Bar
+                dataKey="networkFailure"
+                name="Network Failure"
+                stackId={trendLayout === 'stacked' ? 'inc' : undefined}
+                fill="#00E5FF"
+                radius={[3, 3, 0, 0]}
+              />
+              <Bar
+                dataKey="unknownAnomaly"
+                name="Unknown Anomaly"
+                stackId={trendLayout === 'stacked' ? 'inc' : undefined}
+                fill="#A99BFF"
+                radius={[3, 3, 0, 0]}
+              />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
+
+      {/* Dependency Map + Live Telemetry Chart */}
       <section className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
         {/* Interactive Dependency Topology */}
-        <div className="xl:col-span-6 rounded-2xl bg-[#14171C] text-[#FAF6EE] border border-[#262B34] p-5 sm:p-6 shadow-md flex flex-col justify-between">
+        <div className="xl:col-span-6 rounded-2xl bg-[#160C24] text-[#F6F0FF] border-2 border-[#6246FF]/60 p-5 sm:p-6 shadow-md flex flex-col justify-between">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
-              <h2 className="font-display font-bold text-lg text-[#FAF6EE]">
+              <h2 className="font-display font-bold text-lg text-[#F6F0FF]">
                 Service Dependency Map
               </h2>
-              <p className="text-[13px] text-[#D9C7A3]/80">
+              <p className="text-[13px] text-[#D6C8F0]">
                 Live call graph showing upstream faults cascading downstream
               </p>
             </div>
-            <span className="text-[12px] font-mono-tabular text-[#3D8BFF]">
-              Web App → API → DB / Auth / Notify · All → Network
-            </span>
+            <button
+              type="button"
+              onClick={onOpen3dTwin}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#C8FF2E] hover:bg-[#d8ff66] text-[#12091E] text-[12px] font-extrabold"
+            >
+              <Box className="w-3.5 h-3.5" />
+              <span>View in 3D</span>
+            </button>
           </div>
 
-          <div className="relative rounded-xl bg-[#0E1013] border border-[#262B34] p-4 overflow-x-auto">
+          <div className="relative rounded-xl bg-[#0D0617] border border-[#332052] p-4 overflow-x-auto">
             <svg
               viewBox="0 0 640 310"
               className="w-full min-w-[460px] h-auto"
               role="img"
               aria-label="Simulated hospital IT service dependency graph"
             >
-              {/* Connection Lines */}
               {[
                 { from: 'web-app', to: 'api', x1: 320, y1: 56, x2: 320, y2: 118 },
                 { from: 'api', to: 'database', x1: 280, y1: 152, x2: 120, y2: 205 },
@@ -449,10 +639,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   toSvc?.status === 'degraded';
                 const strokeColor =
                   toSvc?.status === 'critical' || fromSvc?.status === 'critical'
-                    ? '#FF4D5E'
+                    ? '#FF3D7F'
                     : isBroken
-                      ? '#F5B544'
-                      : '#3D8BFF';
+                      ? '#FF9422'
+                      : '#00E5FF';
 
                 return (
                   <line
@@ -463,13 +653,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     y2={edge.y2}
                     stroke={strokeColor}
                     strokeWidth={isBroken ? 2.6 : 1.8}
-                    strokeOpacity={isBroken ? 0.95 : 0.7}
+                    strokeOpacity={isBroken ? 0.95 : 0.72}
                     className="topology-flow-line"
                   />
                 );
               })}
 
-              {/* Node Cards rendered in SVG for exact coordinate alignment */}
               {[
                 { id: 'web-app' as ServiceId, x: 225, y: 12, w: 190, h: 46 },
                 { id: 'api' as ServiceId, x: 225, y: 112, w: 190, h: 46 },
@@ -482,11 +671,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 const status = svc?.status ?? 'healthy';
                 const borderColor =
                   status === 'critical'
-                    ? '#FF4D5E'
+                    ? '#FF3D7F'
                     : status === 'degraded'
-                      ? '#F5B544'
-                      : '#3D8BFF';
-                const fillColor = status === 'critical' ? '#2A1216' : '#14171C';
+                      ? '#FF9422'
+                      : '#C8FF2E';
+                const fillColor = status === 'critical' ? '#360F24' : '#1B102B';
 
                 return (
                   <g key={node.id}>
@@ -498,8 +687,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         height={node.h + 8}
                         rx="12"
                         fill="none"
-                        stroke="#FF4D5E"
-                        strokeOpacity="0.45"
+                        stroke="#FF3D7F"
+                        strokeOpacity="0.55"
                         strokeWidth="2"
                       />
                     )}
@@ -511,12 +700,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       rx="10"
                       fill={fillColor}
                       stroke={borderColor}
-                      strokeWidth={status === 'healthy' ? 1.2 : 2}
+                      strokeWidth={status === 'healthy' ? 1.4 : 2.2}
                     />
                     <text
                       x={node.x + 12}
                       y={node.y + 19}
-                      fill="#FAF6EE"
+                      fill="#F6F0FF"
                       fontSize="12"
                       fontWeight="700"
                       fontFamily="Plus Jakarta Sans, sans-serif"
@@ -526,7 +715,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     <text
                       x={node.x + 12}
                       y={node.y + 35}
-                      fill={status === 'critical' ? '#FF4D5E' : status === 'degraded' ? '#F5B544' : '#2FD38C'}
+                      fill={status === 'critical' ? '#FF85AE' : status === 'degraded' ? '#FF9422' : '#C8FF2E'}
                       fontSize="11"
                       fontFamily="JetBrains Mono, monospace"
                     >
@@ -540,21 +729,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
 
         {/* Live Telemetry Recharts AreaChart */}
-        <div className="xl:col-span-6 rounded-2xl bg-[#14171C] text-[#FAF6EE] border border-[#262B34] p-5 sm:p-6 shadow-md flex flex-col justify-between">
+        <div className="xl:col-span-6 rounded-2xl bg-[#160C24] text-[#F6F0FF] border-2 border-[#FF9422]/55 p-5 sm:p-6 shadow-md flex flex-col justify-between">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
-              <h2 className="font-display font-bold text-lg text-[#FAF6EE]">
+              <h2 className="font-display font-bold text-lg text-[#F6F0FF]">
                 Live Latency Telemetry
               </h2>
-              <p className="text-[13px] text-[#D9C7A3]/80">
+              <p className="text-[13px] text-[#D6C8F0]">
                 Real-time response time (ms) updated every 1.5s
               </p>
             </div>
-            <div className="flex items-center gap-3 text-[12px]">
-              <span className="text-[#3D8BFF] font-medium">Web App</span>
-              <span className="text-[#2FD38C] font-medium">API</span>
-              <span className="text-[#F5B544] font-medium">Database</span>
-              <span className="text-[#FF4D5E] font-medium">Network</span>
+            <div className="flex items-center gap-3 text-[12px] font-bold">
+              <span className="text-[#00E5FF]">Web App</span>
+              <span className="text-[#C8FF2E]">API</span>
+              <span className="text-[#FF9422]">Database</span>
+              <span className="text-[#FF3D7F]">Network</span>
             </div>
           </div>
 
@@ -562,33 +751,33 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={combinedChartData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                 <defs>
-                  <linearGradient id="blueFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3D8BFF" stopOpacity={0.45} />
-                    <stop offset="95%" stopColor="#3D8BFF" stopOpacity={0.02} />
+                  <linearGradient id="cyanFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#00E5FF" stopOpacity={0.42} />
+                    <stop offset="95%" stopColor="#00E5FF" stopOpacity={0.02} />
                   </linearGradient>
-                  <linearGradient id="amberFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#F5B544" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#F5B544" stopOpacity={0.02} />
+                  <linearGradient id="orangeFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#FF9422" stopOpacity={0.38} />
+                    <stop offset="95%" stopColor="#FF9422" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid stroke="rgba(232, 220, 196, 0.12)" strokeDasharray="3 3" />
+                <CartesianGrid stroke="rgba(214, 200, 240, 0.12)" strokeDasharray="3 3" />
                 <XAxis
                   dataKey="time"
-                  stroke="#C4AB7E"
-                  tick={{ fontSize: 11, fill: '#D9C7A3' }}
+                  stroke="#9E88C9"
+                  tick={{ fontSize: 11, fill: '#D6C8F0' }}
                   minTickGap={24}
                 />
                 <YAxis
-                  stroke="#C4AB7E"
-                  tick={{ fontSize: 11, fill: '#D9C7A3' }}
+                  stroke="#9E88C9"
+                  tick={{ fontSize: 11, fill: '#D6C8F0' }}
                   unit="ms"
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0E1013',
-                    borderColor: '#262B34',
+                    backgroundColor: '#12091E',
+                    borderColor: '#00E5FF',
                     borderRadius: '12px',
-                    color: '#FAF6EE',
+                    color: '#F6F0FF',
                     fontSize: '12px',
                   }}
                 />
@@ -596,16 +785,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   type="monotone"
                   dataKey="webApp"
                   name="Web App (ms)"
-                  stroke="#3D8BFF"
+                  stroke="#00E5FF"
                   strokeWidth={2}
-                  fill="url(#blueFill)"
+                  fill="url(#cyanFill)"
                   isAnimationActive={false}
                 />
                 <Area
                   type="monotone"
                   dataKey="api"
                   name="Appointment API (ms)"
-                  stroke="#2FD38C"
+                  stroke="#C8FF2E"
                   strokeWidth={2}
                   fillOpacity={0}
                   isAnimationActive={false}
@@ -614,16 +803,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   type="monotone"
                   dataKey="database"
                   name="Database (ms)"
-                  stroke="#F5B544"
+                  stroke="#FF9422"
                   strokeWidth={2}
-                  fill="url(#amberFill)"
+                  fill="url(#orangeFill)"
                   isAnimationActive={false}
                 />
                 <Area
                   type="monotone"
                   dataKey="network"
                   name="Network Gateway (ms)"
-                  stroke="#FF4D5E"
+                  stroke="#FF3D7F"
                   strokeWidth={2}
                   fillOpacity={0}
                   isAnimationActive={false}
@@ -634,18 +823,18 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
       </section>
 
-      {/* 6 Simulated Services Grid */}
+      {/* 6 Simulated Services Grid (Mixed Pastel-Pop Surfaces in Light Mode) */}
       <section aria-label="Simulated Hospital IT Services" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 className="font-display font-bold text-[22px] text-[#0E1013] dark:text-[#FAF6EE]">
+            <h2 className="font-display font-bold text-[22px] text-[#12091E] dark:text-[#F6F0FF]">
               Simulated Hospital IT Services
             </h2>
-            <p className="text-[14px] text-[#262B34]/80 dark:text-[#D9C7A3]/80">
+            <p className="text-[14px] text-[#2E1D47]/85 dark:text-[#D6C8F0]">
               Live synthetic metrics across 6 dependent services
             </p>
           </div>
-          <span className="text-[13px] font-mono-tabular text-[#1F6FFF] dark:text-[#3D8BFF]">
+          <span className="text-[13px] font-mono-tabular font-bold text-[#6246FF] dark:text-[#C8FF2E]">
             Polling every 1.5s
           </span>
         </div>
@@ -655,6 +844,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             const Icon = SERVICE_ICONS[svc.id];
             const st = getStatusStyles(svc.status);
             const StatusIcon = st.Icon;
+            const lightTones = [
+              'bg-[#DFF7EE] border-[#00C49A]/55',
+              'bg-[#FAF0D7] border-[#FF9422]/60',
+              'bg-[#F6E4F6] border-[#DF87E8]/65',
+              'bg-[#E4ECFF] border-[#7D8CFF]/65',
+              'bg-[#FFF0E5] border-[#FF7A59]/55',
+              'bg-[#EBFCE6] border-[#6FD346]/55',
+            ];
+            const cardTone = lightTones[idx % lightTones.length];
 
             return (
               <motion.article
@@ -662,30 +860,30 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.25, delay: idx * 0.04 }}
-                className={`rounded-2xl p-5 bg-[#FAF6EE] dark:bg-[#14171C] border transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(31,111,255,0.14)] ${
+                className={`rounded-2xl p-5 border-2 transition-all hover:-translate-y-0.5 dark:bg-[#160D24] ${
                   svc.status === 'critical'
-                    ? 'border-[#FF4D5E]/70 shadow-[0_0_24px_rgba(255,77,94,0.18)]'
+                    ? 'bg-[#FFE6EE] border-[#FF3D7F] dark:border-[#FF3D7F] shadow-[0_0_24px_rgba(255,61,127,0.22)]'
                     : svc.status === 'degraded'
-                      ? 'border-[#F5B544]/70'
-                      : 'border-[#D9C7A3]/70 dark:border-[#262B34] hover:border-[#3D8BFF]'
+                      ? `${cardTone} border-[#FF9422] dark:border-[#FF9422]`
+                      : `${cardTone} dark:border-[#332052] hover:border-[#6246FF]`
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[#14171C] dark:bg-[#1B1F26] text-[#3D8BFF] flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#160C24] text-[#C8FF2E] border border-[#C8FF2E]/40 flex items-center justify-center shrink-0">
                       <Icon className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
-                      <h3 className="font-display font-bold text-base text-[#0E1013] dark:text-[#FAF6EE] truncate">
+                      <h3 className="font-display font-bold text-base text-[#12091E] dark:text-[#F6F0FF] truncate">
                         {svc.name}
                       </h3>
-                      <p className="text-[13px] text-[#262B34]/75 dark:text-[#D9C7A3]/75 truncate">
+                      <p className="text-[13px] text-[#2E1D47]/80 dark:text-[#D6C8F0] truncate">
                         {svc.role}
                       </p>
                     </div>
                   </div>
                   <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold border shrink-0 ${st.bgClass} ${st.textClass}`}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-bold border shrink-0 ${st.bgClass} ${st.textClass}`}
                   >
                     <StatusIcon className="w-3.5 h-3.5" />
                     <span>{st.label}</span>
@@ -693,54 +891,52 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 </div>
 
                 {svc.affectedByCascade && svc.cascadeSource && (
-                  <div className="mt-3 px-3 py-1.5 rounded-lg bg-[#FF4D5E]/10 border border-[#FF4D5E]/30 text-[12px] font-medium text-[#C81E2E] dark:text-[#FF4D5E]">
+                  <div className="mt-3 px-3 py-1.5 rounded-lg bg-[#FF3D7F]/15 border border-[#FF3D7F]/50 text-[12px] font-bold text-[#9C0B3B] dark:text-[#FF85AE]">
                     Cascading impact from {serviceById.get(svc.cascadeSource)?.name ?? svc.cascadeSource}
                   </div>
                 )}
 
-                {/* Metrics & Mini Sparkline */}
-                <div className="mt-4 grid grid-cols-3 gap-2 text-center bg-[#F3EBDC] dark:bg-[#1B1F26] rounded-xl p-2.5">
+                <div className="mt-4 grid grid-cols-3 gap-2 text-center bg-white/70 dark:bg-[#1E1233] rounded-xl p-2.5 border border-[#2E1D47]/10 dark:border-[#332052]">
                   <div>
-                    <div className="text-[11px] uppercase tracking-wider text-[#262B34]/70 dark:text-[#D9C7A3]/75">
+                    <div className="text-[11px] uppercase tracking-wider text-[#2E1D47]/70 dark:text-[#D6C8F0]/75">
                       Latency
                     </div>
-                    <div className="font-mono-tabular font-bold text-[15px] text-[#0E1013] dark:text-[#FAF6EE]">
+                    <div className="font-mono-tabular font-bold text-[15px] text-[#12091E] dark:text-[#F6F0FF]">
                       {svc.responseTimeMs}ms
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] uppercase tracking-wider text-[#262B34]/70 dark:text-[#D9C7A3]/75">
+                    <div className="text-[11px] uppercase tracking-wider text-[#2E1D47]/70 dark:text-[#D6C8F0]/75">
                       Errors
                     </div>
-                    <div className="font-mono-tabular font-bold text-[15px] text-[#0E1013] dark:text-[#FAF6EE]">
+                    <div className="font-mono-tabular font-bold text-[15px] text-[#12091E] dark:text-[#F6F0FF]">
                       {svc.errorRate.toFixed(1)}%
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] uppercase tracking-wider text-[#262B34]/70 dark:text-[#D9C7A3]/75">
+                    <div className="text-[11px] uppercase tracking-wider text-[#2E1D47]/70 dark:text-[#D6C8F0]/75">
                       Replicas
                     </div>
-                    <div className="font-mono-tabular font-bold text-[15px] text-[#1F6FFF] dark:text-[#3D8BFF]">
+                    <div className="font-mono-tabular font-bold text-[15px] text-[#6246FF] dark:text-[#00E5FF]">
                       {svc.replicas}x
                     </div>
                   </div>
                 </div>
 
-                {/* Progress Bars for CPU & Memory */}
                 <div className="mt-3.5 space-y-2.5">
                   <div>
                     <div className="flex justify-between text-[12px] mb-1">
-                      <span className="text-[#262B34]/80 dark:text-[#D9C7A3]">CPU Usage</span>
-                      <span className="font-mono-tabular font-semibold">{svc.cpuPercent}%</span>
+                      <span className="text-[#2E1D47]/85 dark:text-[#D6C8F0]">CPU Usage</span>
+                      <span className="font-mono-tabular font-bold">{svc.cpuPercent}%</span>
                     </div>
-                    <div className="h-2 rounded-full bg-[#E8DCC4] dark:bg-[#262B34] overflow-hidden">
+                    <div className="h-2 rounded-full bg-[#2E1D47]/15 dark:bg-[#2E1D47] overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${
                           svc.cpuPercent > 85
-                            ? 'bg-[#FF4D5E]'
+                            ? 'bg-[#FF3D7F]'
                             : svc.cpuPercent > 65
-                              ? 'bg-[#F5B544]'
-                              : 'bg-[#1F6FFF]'
+                              ? 'bg-[#FF9422]'
+                              : 'bg-[#6246FF]'
                         }`}
                         style={{ width: `${svc.cpuPercent}%` }}
                       />
@@ -749,17 +945,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
                   <div>
                     <div className="flex justify-between text-[12px] mb-1">
-                      <span className="text-[#262B34]/80 dark:text-[#D9C7A3]">Memory Usage</span>
-                      <span className="font-mono-tabular font-semibold">{svc.memoryPercent}%</span>
+                      <span className="text-[#2E1D47]/85 dark:text-[#D6C8F0]">Memory Usage</span>
+                      <span className="font-mono-tabular font-bold">{svc.memoryPercent}%</span>
                     </div>
-                    <div className="h-2 rounded-full bg-[#E8DCC4] dark:bg-[#262B34] overflow-hidden">
+                    <div className="h-2 rounded-full bg-[#2E1D47]/15 dark:bg-[#2E1D47] overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-300 ${
                           svc.memoryPercent > 85
-                            ? 'bg-[#FF4D5E]'
+                            ? 'bg-[#FF3D7F]'
                             : svc.memoryPercent > 70
-                              ? 'bg-[#F5B544]'
-                              : 'bg-[#2FD38C]'
+                              ? 'bg-[#FF9422]'
+                              : 'bg-[#00C49A]'
                         }`}
                         style={{ width: `${svc.memoryPercent}%` }}
                       />
@@ -775,18 +971,18 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       {/* Chaos Lab: 5 Repeatable Failure Scenarios */}
       <section
         aria-label="Chaos Lab Fault Injection"
-        className="rounded-3xl bg-[#14171C] text-[#FAF6EE] border border-[#262B34] p-6 sm:p-7 shadow-lg space-y-5"
+        className="rounded-3xl bg-[#160C24] text-[#F6F0FF] border-2 border-[#FF3D7F]/55 p-6 sm:p-7 shadow-lg space-y-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#FF4D5E]/15 border border-[#FF4D5E]/40 flex items-center justify-center">
-              <Flame className="w-5 h-5 text-[#FF4D5E]" />
+            <div className="w-10 h-10 rounded-xl bg-[#FF3D7F]/20 border border-[#FF3D7F]/60 flex items-center justify-center">
+              <Flame className="w-5 h-5 text-[#FF3D7F]" />
             </div>
             <div>
-              <h2 className="font-display font-bold text-xl text-[#FAF6EE]">
+              <h2 className="font-display font-bold text-xl text-[#F6F0FF]">
                 Chaos Lab · Simulated Failure Scenarios
               </h2>
-              <p className="text-[13px] text-[#D9C7A3]/85">
+              <p className="text-[13px] text-[#D6C8F0]">
                 Inject repeatable infrastructure faults to observe detection, AI diagnosis, and human-approved recovery.
               </p>
             </div>
@@ -794,9 +990,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <button
             type="button"
             onClick={onResetHealthy}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1B1F26] hover:bg-[#262B34] border border-[#262B34] text-sm font-medium text-[#FAF6EE]"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#221438] hover:bg-[#2E1D47] border border-[#C8FF2E]/50 text-sm font-bold text-[#C8FF2E]"
           >
-            <RotateCcw className="w-4 h-4 text-[#2FD38C]" />
+            <RotateCcw className="w-4 h-4" />
             <span>Reset to Healthy</span>
           </button>
         </div>
@@ -808,52 +1004,52 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             const isActiveThis = activeIncident?.scenarioId === card.id && activeIncident.status !== 'resolved';
             const sevStyles =
               card.severity === 'Critical'
-                ? 'bg-[#FF4D5E]/15 text-[#FF4D5E] border-[#FF4D5E]/40'
+                ? 'bg-[#FF3D7F]/20 text-[#FF85AE] border-[#FF3D7F]/60'
                 : card.severity === 'High'
-                  ? 'bg-[#F5B544]/15 text-[#F5B544] border-[#F5B544]/40'
-                  : 'bg-[#3D8BFF]/15 text-[#3D8BFF] border-[#3D8BFF]/40';
+                  ? 'bg-[#FF9422]/20 text-[#FF9422] border-[#FF9422]/60'
+                  : 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/50';
 
             return (
               <div
                 key={card.id}
-                className={`rounded-2xl p-4 bg-[#1B1F26] border flex flex-col justify-between gap-4 transition-colors ${
-                  isActiveThis ? 'border-[#FF4D5E]' : 'border-[#262B34] hover:border-[#3D8BFF]/70'
+                className={`rounded-2xl p-4 bg-[#1E1233] border-2 flex flex-col justify-between gap-4 transition-colors ${
+                  isActiveThis ? 'border-[#FF3D7F]' : 'border-[#332052] hover:border-[#C8FF2E]/70'
                 }`}
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="w-9 h-9 rounded-lg bg-[#0E1013] border border-[#262B34] flex items-center justify-center text-[#3D8BFF]">
+                    <div className="w-9 h-9 rounded-lg bg-[#12091E] border border-[#00E5FF]/40 flex items-center justify-center text-[#00E5FF]">
                       <Icon className="w-4 h-4" />
                     </div>
-                    <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${sevStyles}`}>
+                    <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${sevStyles}`}>
                       {card.severity}
                     </span>
                   </div>
                   <div>
-                    <div className="text-[11px] uppercase tracking-wider text-[#C4AB7E] font-semibold">
+                    <div className="text-[11px] uppercase tracking-wider text-[#FF9422] font-bold">
                       {card.badge}
                     </div>
-                    <h3 className="font-display font-bold text-[15px] text-[#FAF6EE] mt-0.5">
+                    <h3 className="font-display font-bold text-[15px] text-[#F6F0FF] mt-0.5">
                       {card.title}
                     </h3>
                   </div>
-                  <p className="text-[13px] text-[#D9C7A3]/85 leading-relaxed">
+                  <p className="text-[13px] text-[#D6C8F0] leading-relaxed">
                     {card.description}
                   </p>
                 </div>
 
                 <div className="space-y-2">
-                  <div className="text-[12px] text-[#D9C7A3]/70">
-                    Target fix: <span className="text-[#FAF6EE] font-medium">{card.expectedFix}</span>
+                  <div className="text-[12px] text-[#FAF0D7]/75">
+                    Target fix: <span className="text-[#C8FF2E] font-semibold">{card.expectedFix}</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => onTriggerScenario(card.id)}
                     disabled={loadingScenario !== null}
-                    className={`w-full py-2 px-3 rounded-xl text-[13px] font-semibold transition-colors ${
+                    className={`w-full py-2 px-3 rounded-xl text-[13px] font-extrabold transition-colors ${
                       isActiveThis
-                        ? 'bg-[#FF4D5E] text-white'
-                        : 'bg-[#1F6FFF] hover:bg-[#3D8BFF] text-white disabled:opacity-50'
+                        ? 'bg-[#FF3D7F] text-white'
+                        : 'bg-[#C8FF2E] hover:bg-[#d8ff66] text-[#12091E] disabled:opacity-50'
                     }`}
                   >
                     {isRunning ? 'Injecting...' : isActiveThis ? 'Active Fault' : 'Inject Fault'}

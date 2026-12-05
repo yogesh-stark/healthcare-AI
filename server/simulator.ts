@@ -5,12 +5,14 @@ import {
 } from './ai.ts';
 import {
   appendAuditLogInStore,
+  getIncidentTrends30d,
   loadStore,
   saveIncidentRecord,
   updateIncidentFeedbackInStore,
 } from './store.ts';
 import type {
   AuditLogEntry,
+  ConversationTurn,
   ExecutedActionRecord,
   FixActionType,
   GroupedAlert,
@@ -401,6 +403,7 @@ class SentinelSimulator {
       recentLogs: this.recentLogs,
       auditLogs: store.auditLogs.slice(0, 40),
       incidentHistoryCount: store.incidents.length,
+      recentTrends: getIncidentTrends30d(),
       timestamp: nowIso(),
     };
   }
@@ -731,6 +734,7 @@ class SentinelSimulator {
     };
 
     this.activeIncident = record;
+    saveIncidentRecord(record);
 
     appendAuditLogInStore({
       id: `AUD-${Date.now()}`,
@@ -1044,14 +1048,45 @@ class SentinelSimulator {
     return this.simulateAiFailure;
   }
 
-  public async chat(question: string, language: LanguageCode): Promise<{ reply: string; source: 'gemini' | 'rule-based-fallback' }> {
+  public async chat(
+    question: string,
+    language: LanguageCode,
+    history: ConversationTurn[] = []
+  ): Promise<{ reply: string; source: 'gemini' | 'rule-based-fallback' }> {
     return generateOpsChatReply({
       question,
       language,
       services: this.services,
       activeIncident: this.activeIncident,
       recentLogs: this.recentLogs,
+      recentTrends: getIncidentTrends30d(),
+      history,
       simulateAiFailure: this.simulateAiFailure,
+    });
+  }
+
+  public getLiveVoiceContextString(): string {
+    const snap = this.getSnapshot();
+    return JSON.stringify({
+      services: snap.services.map((s) => ({
+        name: s.name,
+        status: s.status,
+        responseTimeMs: s.responseTimeMs,
+        cpuPercent: s.cpuPercent,
+        memoryPercent: s.memoryPercent,
+        errorRate: s.errorRate,
+      })),
+      activeIncident: snap.activeIncident
+        ? {
+            id: snap.activeIncident.id,
+            title: snap.activeIncident.title,
+            urgency: snap.activeIncident.urgency,
+            status: snap.activeIncident.status,
+            cause: snap.activeIncident.diagnosis?.plainLanguageCause,
+            recommendedFix: snap.activeIncident.diagnosis?.fixOptions.find((f) => f.recommended)?.title,
+          }
+        : null,
+      healthScore: snap.healthScore,
     });
   }
 

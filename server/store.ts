@@ -1,6 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AuditLogEntry, IncidentFeedback, IncidentRecord } from '../src/types/sentinel.ts';
+import type {
+  AuditLogEntry,
+  IncidentFeedback,
+  IncidentRecord,
+  TrendDayBucket,
+} from '../src/types/sentinel.ts';
 
 interface SentinelStoreData {
   incidents: IncidentRecord[];
@@ -286,4 +291,91 @@ export function appendAuditLogInStore(entry: AuditLogEntry): AuditLogEntry[] {
   store.auditLogs = store.auditLogs.slice(0, 120);
   saveStore(store);
   return store.auditLogs;
+}
+
+// Deterministic 30-day simulated historical baseline merged with live persisted incidents
+export function getIncidentTrends30d(): TrendDayBucket[] {
+  const store = loadStore();
+  const buckets: TrendDayBucket[] = [];
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  // Baseline synthetic pattern across 30 days highlighting recurring DB & CPU bottlenecks
+  const baselinePattern: Array<[number, number, number, number, number]> = [
+    [1, 0, 0, 0, 0],
+    [0, 1, 0, 0, 0],
+    [1, 1, 0, 0, 0],
+    [0, 0, 1, 0, 0],
+    [2, 1, 0, 0, 0],
+    [0, 0, 0, 1, 0],
+    [1, 0, 1, 0, 0],
+    [0, 2, 0, 0, 0],
+    [1, 1, 0, 0, 1],
+    [0, 0, 0, 0, 0],
+    [2, 0, 1, 0, 0],
+    [1, 1, 0, 0, 0],
+    [0, 1, 1, 0, 0],
+    [1, 0, 0, 1, 0],
+    [2, 2, 0, 0, 0],
+    [0, 1, 0, 0, 1],
+    [1, 0, 1, 0, 0],
+    [0, 0, 0, 0, 0],
+    [2, 1, 0, 0, 0],
+    [1, 1, 1, 0, 0],
+    [0, 2, 0, 0, 0],
+    [1, 0, 0, 1, 0],
+    [0, 1, 1, 0, 0],
+    [2, 1, 0, 0, 0],
+    [1, 0, 0, 0, 1],
+    [0, 1, 1, 0, 0],
+    [1, 2, 0, 0, 0],
+    [1, 1, 0, 0, 0],
+    [1, 0, 1, 0, 0],
+    [0, 0, 0, 0, 0],
+  ];
+
+  const byIso = new Map<string, TrendDayBucket>();
+
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(today.getTime() - i * 86400000);
+    const isoDate = d.toISOString().slice(0, 10);
+    const label = d.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
+    const [dbDelay, highCpu, memoryLeak, networkFailure, unknownAnomaly] =
+      baselinePattern[29 - i] || [0, 0, 0, 0, 0];
+
+    const bucket: TrendDayBucket = {
+      date: label,
+      isoDate,
+      dbDelay,
+      highCpu,
+      memoryLeak,
+      networkFailure,
+      unknownAnomaly,
+      total: dbDelay + highCpu + memoryLeak + networkFailure + unknownAnomaly,
+    };
+    buckets.push(bucket);
+    byIso.set(isoDate, bucket);
+  }
+
+  // Merge actual persisted incidents from store (excluding the 3 seed records already echoed in baseline)
+  const seedIds = new Set(['INC-2026-0841', 'INC-2026-0836', 'INC-2026-0829']);
+  for (const inc of store.incidents) {
+    if (seedIds.has(inc.id)) continue;
+    const iso = inc.startedAt.slice(0, 10);
+    const target = byIso.get(iso);
+    if (!target) continue;
+    if (inc.scenarioId === 'db-delay') target.dbDelay += 1;
+    else if (inc.scenarioId === 'high-cpu') target.highCpu += 1;
+    else if (inc.scenarioId === 'memory-leak') target.memoryLeak += 1;
+    else if (inc.scenarioId === 'network-failure') target.networkFailure += 1;
+    else target.unknownAnomaly += 1;
+    target.total =
+      target.dbDelay +
+      target.highCpu +
+      target.memoryLeak +
+      target.networkFailure +
+      target.unknownAnomaly;
+  }
+
+  return buckets;
 }
