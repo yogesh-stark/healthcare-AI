@@ -12,7 +12,7 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "react-is:"^19.0",
+    "react-is:"^19.0.0",
     "@google/genai": "^3.7.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/three": "^0.187.0",
