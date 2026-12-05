@@ -1,0 +1,6 @@
+{
+  "name": "PROJECT SENTINEL: Hospital IT Self-Healing Console",
+  "description": "AI-powered incident response and self-healing operations console for a simulated hospital appointment infrastructure.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

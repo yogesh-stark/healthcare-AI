@@ -1,0 +1,197 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --charcoal-950: #0e1013;
+  --charcoal-900: #14171c;
+  --charcoal-850: #1b1f26;
+  --charcoal-800: #262b34;
+
+  --sand-50: #faf6ee;
+  --sand-100: #f3ebdc;
+  --sand-200: #e8dcc4;
+  --sand-300: #d9c7a3;
+  --sand-400: #c4ab7e;
+
+  --blue-400: #3d8bff;
+  --blue-500: #1f6fff;
+  --blue-600: #0a52e0;
+  --blue-glow: rgba(31, 111, 255, 0.5);
+
+  --status-green: #2fd38c;
+  --status-amber: #f5b544;
+  --status-red: #ff4d5e;
+
+  --font-display: "Sora", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-body);
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--sand-100);
+    color: var(--charcoal-950);
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  html.dark body {
+    background-color: var(--charcoal-950);
+    color: var(--sand-50);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Multilingual font switching */
+html.lang-ta, html.lang-ta body {
+  font-family: "Noto Sans Tamil", "Plus Jakarta Sans", system-ui, sans-serif;
+  line-height: 1.7;
+}
+html.lang-ta h1, html.lang-ta h2, html.lang-ta h3 {
+  font-family: "Noto Sans Tamil", "Sora", system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+html.lang-hi, html.lang-hi body {
+  font-family: "Noto Sans Devanagari", "Plus Jakarta Sans", system-ui, sans-serif;
+}
+html.lang-hi h1, html.lang-hi h2, html.lang-hi h3 {
+  font-family: "Noto Sans Devanagari", "Sora", system-ui, sans-serif;
+}
+
+html.lang-te, html.lang-te body {
+  font-family: "Noto Sans Telugu", "Plus Jakarta Sans", system-ui, sans-serif;
+}
+html.lang-te h1, html.lang-te h2, html.lang-te h3 {
+  font-family: "Noto Sans Telugu", "Sora", system-ui, sans-serif;
+}
+
+html.lang-ml, html.lang-ml body {
+  font-family: "Noto Sans Malayalam", "Plus Jakarta Sans", system-ui, sans-serif;
+}
+html.lang-ml h1, html.lang-ml h2, html.lang-ml h3 {
+  font-family: "Noto Sans Malayalam", "Sora", system-ui, sans-serif;
+}
+
+html.lang-kn, html.lang-kn body {
+  font-family: "Noto Sans Kannada", "Plus Jakarta Sans", system-ui, sans-serif;
+}
+html.lang-kn h1, html.lang-kn h2, html.lang-kn h3 {
+  font-family: "Noto Sans Kannada", "Sora", system-ui, sans-serif;
+}
+
+/* Subtle dot grid and animated ambient orbs */
+.sentinel-dot-grid {
+  background-image: radial-gradient(rgba(14, 16, 19, 0.08) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+html.dark .sentinel-dot-grid {
+  background-image: radial-gradient(rgba(250, 246, 238, 0.07) 1px, transparent 1px);
+}
+
+@keyframes floatOrbSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(28px, -18px, 0) scale(1.06);
+  }
+}
+
+.ambient-orb {
+  animation: floatOrbSlow 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes flowPulse {
+  0% {
+    stroke-dashoffset: 32;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.topology-flow-line {
+  stroke-dasharray: 6 6;
+  animation: flowPulse 1.3s linear infinite;
+}
+
+@keyframes criticalEdgeGlow {
+  0%, 100% {
+    box-shadow: inset 0 0 0 2px rgba(255, 77, 94, 0.75), 0 0 36px rgba(255, 77, 94, 0.25);
+  }
+  50% {
+    box-shadow: inset 0 0 0 3px rgba(255, 77, 94, 0.95), 0 0 56px rgba(255, 77, 94, 0.42);
+  }
+}
+
+.critical-frame-glow {
+  animation: criticalEdgeGlow 1.4s ease-in-out infinite;
+}
+
+@keyframes shakeAlert {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-3px) rotate(-3deg); }
+  40% { transform: translateX(3px) rotate(3deg); }
+  60% { transform: translateX(-2px) rotate(-2deg); }
+  80% { transform: translateX(2px) rotate(2deg); }
+}
+
+.animate-alert-shake {
+  animation: shakeAlert 0.9s ease-in-out infinite;
+}
+
+/* Brand gradient exclusively for hero headline & SENTINEL wordmark */
+.sentinel-brand-gradient {
+  background: linear-gradient(110deg, #3d8bff 0%, #98c3ff 52%, #f3ebdc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(196, 171, 126, 0.45);
+  border-radius: 9999px;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: rgba(61, 139, 255, 0.3);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(31, 111, 255, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-orb,
+  .topology-flow-line,
+  .critical-frame-glow,
+  .animate-alert-shake {
+    animation: none !important;
+  }
+}
